@@ -47,6 +47,7 @@
 - [x] Testes (44/44 na base de dados; Fase 1 91/91; Fase 2 45/45; interface 47/47) e verificação no navegador
 - [ ] Desembolso externo registado pelo Tesoureiro, plano mensal de prestações e cálculo dos juros (em curso, pedido de 01/12)
 - [ ] Registo de pagamentos das prestações, dívidas e incumprimento (etapa seguinte, a pedido)
+- [ ] Depósito registado pelo Tesoureiro em nome de membro sem Android, com destino, valor e comprovativo (pedido de 01/12)
 - [ ] Empréstimos a não membros: aguarda validação jurídica da AGROEI
 
 ## Próximas fases (não iniciar sem pedido)
