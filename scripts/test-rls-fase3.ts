@@ -169,6 +169,101 @@ try {
   await cl.dirB.storage.from("comprovativos").upload(dB, PDF, { contentType: "application/pdf" }); uploaded.push(dB);
   const { error: eSolo } = await cl.dirB.rpc("submit_loan_request", { _group_id: gB, _amount: 100, _term_months: 1, _purpose: "Teste solo", _declaration_path: dB } as any);
   check("Único administrador não pede sem outro administrador para decidir", !!eSolo);
+
+  // ---------- Entrega confirmada pelo Tesoureiro e plano de prestações ----------
+  const disburse = (n: string, id: string, date = "2026-12-01", first = "2027-01-01") =>
+    cl[n].rpc("disburse_loan", { _loan_id: id, _disbursement_date: date, _first_installment_date: first });
+  check("Só o Tesoureiro confirma a entrega",
+    !!(await disburse("dirA", loan3 as string)).error && !!(await disburse("secA", loan3 as string)).error &&
+    !!(await disburse("memA1", loan3 as string)).error && !!(await disburse("dirB", loan3 as string)).error);
+  check("Pedido antigo sem juros definidos não gera plano", !!(await disburse("tesA", loan1 as string)).error);
+  check("Entrega futura e primeira prestação inválida são recusadas",
+    !!(await disburse("tesA", loan3 as string, "2099-01-01", "2099-02-01")).error &&
+    !!(await disburse("tesA", loan3 as string, "2026-12-01", "2026-12-01")).error);
+  const { data: delivery3, error: eDelivery } = await disburse("tesA", loan3 as string);
+  check("Tesoureiro confirma a entrega sem comprovativo", !eDelivery && !!delivery3, eDelivery?.message);
+  const { data: deliveryRow3 } = await cl.tesA.from("loan_disbursements").select("amount, interest_total, total_due").eq("loan_id", loan3 as string).single();
+  check("Taxa fixa de 10% sobre 5.000 MT gera 500 MT de juros e 5.500 MT no total",
+    Number(deliveryRow3?.amount) === 5000 && Number(deliveryRow3?.interest_total) === 500 && Number(deliveryRow3?.total_due) === 5500);
+  const { data: plan3 } = await cl.tesA.from("loan_installments").select("installment_number, due_date, principal_amount, interest_amount, total_amount").eq("loan_id", loan3 as string).order("installment_number");
+  check("Plano tem 6 prestações mensais e conserva o capital com arredondamento na última",
+    plan3?.length === 6 && Math.round(plan3.reduce((s, p) => s + Number(p.principal_amount) * 100, 0)) === 500000 &&
+    Number(plan3[0]?.principal_amount) === 833.33 && Number(plan3[5]?.principal_amount) === 833.35 &&
+    Math.round(plan3.reduce((s, p) => s + Number(p.interest_amount) * 100, 0)) === 50000);
+  check("Vencimentos começam na data escolhida e seguem mensalmente",
+    plan3?.[0]?.due_date === "2027-01-01" && plan3?.[5]?.due_date === "2027-06-01");
+  const { data: loan3After } = await cl.tesA.from("loans").select("status").eq("id", loan3 as string).single();
+  check("Empréstimo entregue passa a Desembolsado e não pode ser entregue duas vezes",
+    loan3After?.status === "desembolsado" && !!(await disburse("tesA", loan3 as string)).error);
+  const planVisible = async (n: string, table: "loan_disbursements" | "loan_installments") =>
+    ((await cl[n].from(table).select("id").eq("loan_id", loan3 as string)).data?.length ?? 0) > 0;
+  check("Mutuário, Diretor e Tesoureiro veem entrega e plano",
+    (await planVisible("tesA", "loan_disbursements")) && (await planVisible("dirA", "loan_disbursements")) && (await planVisible("tesA", "loan_installments")));
+  check("Secretário, outro membro, outro grupo e AGROEI não veem dados financeiros do plano",
+    !(await planVisible("secA", "loan_disbursements")) && !(await planVisible("memA1", "loan_installments")) &&
+    !(await planVisible("dirB", "loan_disbursements")) &&
+    ((await owner.from("loan_installments").select("id")).data?.length ?? 0) === 0);
+  const { error: ePlanUpdate } = await admin.from("loan_installments").update({ interest_amount: 0 }).eq("loan_id", loan3 as string);
+  const { error: eDeliveryDelete } = await admin.from("loan_disbursements").delete().eq("loan_id", loan3 as string);
+  check("Entrega e prestações são imutáveis mesmo com acesso total", !!ePlanUpdate && !!eDeliveryDelete);
+  const { data: audDelivery } = await cl.dirA.from("audit_log").select("action").eq("entity_id", loan3 as string).eq("action", "emprestimo_desembolsado");
+  check("Entrega fica registada na Atividade", (audDelivery?.length ?? 0) === 1);
+
+  const approvedWithMethod = async (n: string, method: "simples_mensal" | "sobre_saldo") => {
+    await setRules("dirA", 7, true, method, 10);
+    const declaration = await upload(n, gA), guarantee = await upload(n, gA);
+    const { data: id, error } = await submit(n, { _declaration_path: declaration, _guarantee_description: "Garantia " + method, _guarantee_path: guarantee });
+    if (error) throw error;
+    await vote("dirA", id as string, true); await vote("tesA", id as string, true); await vote("secA", id as string, true);
+    return id as string;
+  };
+  const loanSimple = await approvedWithMethod("memA1", "simples_mensal");
+  const { error: eSimple } = await disburse("tesA", loanSimple);
+  const { data: simplePlan } = await cl.tesA.from("loan_installments").select("interest_amount, total_amount").eq("loan_id", loanSimple);
+  check("Juro simples mensal na base: 500 MT por mês e 3.000 MT em 6 meses",
+    !eSimple && simplePlan?.length === 6 && simplePlan.every((p) => Number(p.interest_amount) === 500) &&
+    simplePlan.reduce((s, p) => s + Number(p.interest_amount), 0) === 3000, eSimple?.message);
+  const loanReducing = await approvedWithMethod("memA2", "sobre_saldo");
+  const { error: eReducing } = await disburse("tesA", loanReducing);
+  const { data: reducingPlan } = await cl.tesA.from("loan_installments").select("interest_amount").eq("loan_id", loanReducing).order("installment_number");
+  check("Juro sobre saldo na base diminui com o capital: 500, 416,67 … 83,34 MT",
+    !eReducing && reducingPlan?.map((p) => Number(p.interest_amount)).join(",") === "500,416.67,333.33,250,166.67,83.34", eReducing?.message);
+
+  // ---------- Depósito registado pelo Tesoureiro para quem não tem Android ----------
+  const { data: targetMember } = await cl.dirA.from("group_members").select("id").eq("user_id", users.memA1).single();
+  const { data: collectiveId, error: eCollective } = await cl.dirA.rpc("create_collective_profile", { _group_id: gA, _name: "Família Teste", _relation_type: "familia" });
+  check("Direção cria perfil coletivo para depósito assistido", !eCollective && !!collectiveId, eCollective?.message);
+  const assisted = (n: string, over: Record<string, unknown>) => cl[n].rpc("submit_member_deposit", {
+    _group_id: gA, _member_id: targetMember!.id, _collective_profile_id: null, _amount: 750,
+    _deposit_date: "2026-12-01", _channel: "mpesa", _payment_account_id: null,
+    _transaction_ref: "ASSIST-" + tag, _receipt_path: "", _notes: "Sem Android", ...over,
+  } as any);
+  check("Só o Tesoureiro regista depósito em nome de outro membro",
+    !!(await assisted("dirA", {})).error && !!(await assisted("secA", {})).error && !!(await assisted("memA1", {})).error);
+  check("Depósito assistido exige comprovativo", !!(await assisted("tesA", {})).error);
+  const assistedReceipt = await upload("tesA", gA);
+  const { data: assistedId, error: eAssisted } = await assisted("tesA", { _receipt_path: assistedReceipt });
+  check("Tesoureiro escolhe o membro e regista valor, canal, referência e comprovativo", !eAssisted && !!assistedId, eAssisted?.message);
+  const { data: assistedRow } = await cl.memA1.from("deposits").select("status, amount, submitted_by").eq("id", assistedId as string).single();
+  check("Membro vê o depósito feito em seu nome, ainda pendente",
+    assistedRow?.status === "pendente" && Number(assistedRow?.amount) === 750 && assistedRow?.submitted_by === users.tesA);
+  check("Membro abre o comprovativo enviado pelo Tesoureiro; outro membro não abre",
+    await dl("memA1", assistedReceipt) && !(await dl("memA2", assistedReceipt)));
+  check("Tesoureiro não valida o próprio registo havendo outro administrador financeiro",
+    !!(await cl.tesA.rpc("review_deposit", { _deposit_id: assistedId as string, _approve: true, _reason: "" })).error);
+  const { error: eAssistReview } = await cl.dirA.rpc("review_deposit", { _deposit_id: assistedId as string, _approve: true, _reason: "" });
+  const { data: assistedSavings } = await cl.memA1.rpc("my_savings", { _group_id: gA });
+  check("Depósito assistido segue a validação normal e credita 750 MT após aprovação",
+    !eAssistReview && Number((assistedSavings ?? []).find((s: any) => s.scope === "individual")?.confirmed) === 750, eAssistReview?.message);
+  const collectiveReceipt = await upload("tesA", gA);
+  const { data: assistedCollective, error: eAssistCollective } = await assisted("tesA", {
+    _member_id: null, _collective_profile_id: collectiveId as string, _transaction_ref: "ASSIST-C-" + tag, _receipt_path: collectiveReceipt,
+  });
+  const { data: assistedCollectiveRow } = await cl.tesA.from("deposits").select("collective_profile_id, status").eq("id", assistedCollective as string).single();
+  check("Tesoureiro também escolhe um perfil coletivo como destino",
+    !eAssistCollective && assistedCollectiveRow?.collective_profile_id === collectiveId && assistedCollectiveRow?.status === "pendente", eAssistCollective?.message);
+  check("Depósito assistido recusa dois destinos ao mesmo tempo",
+    !!(await assisted("tesA", { _collective_profile_id: collectiveId as string, _receipt_path: assistedReceipt })).error);
 } catch (e) { check("Execução sem erros", false, String((e as Error).message ?? e)); }
 finally {
   if (uploaded.length) await admin.storage.from("comprovativos").remove(uploaded);

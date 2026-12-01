@@ -1,25 +1,35 @@
-# Fase 3 — Empréstimos: pedidos e aprovação da direção (23/11/2026)
+# Fase 3 — Empréstimos: pedidos, entrega e prestações
 
-## Âmbito desta etapa
-Pedido de empréstimo pelo membro, votação da direção, regras de empréstimo por grupo. O desembolso, o plano de
-prestações, os juros calculados e as dívidas ficam para a etapa seguinte da Fase 3.
+## Âmbito
+Pedido e aprovação (23/11/2026); entrega externa confirmada pelo Tesoureiro, cálculo dos juros, plano mensal de
+prestações e depósito assistido pelo Tesoureiro (01/12/2026). O pagamento das prestações e as dívidas ficam para a
+etapa seguinte da Fase 3. A aplicação regista operações feitas fora dela; não movimenta dinheiro.
 
 ## Regras (decisões da AGROEI de 23/11)
 - O membro indica valor (MZN), prazo em meses, finalidade, garantia e anexa a declaração de dívida e compromisso assinada (sempre obrigatória).
 - Aprovação igual à da suspensão, contando a direção ativa sem quem pede: 1 decide sozinho; 2 aprovam os dois; 3 ou mais bastam 3 aprovações que incluam Diretor, Tesoureiro e Secretário. Uma rejeição rejeita e o membro vê o motivo.
 - Prazo de votação, garantia obrigatória ou opcional e juros (método e taxa): cada grupo define nas Definições (só o Diretor). O prazo é só um aviso.
 - O pedido guarda os juros em vigor no momento do envio.
-- Estados: Submetido → Em análise → Aprovado / Rejeitado; Cancelado pelo próprio antes da decisão.
+- Estados: Submetido → Em análise → Aprovado / Rejeitado; Cancelado pelo próprio antes da decisão; Aprovado → Desembolsado após a entrega.
+- O Tesoureiro confirma a data da entrega e escolhe a primeira prestação; não anexa comprovativo da entrega. A data não pode ser futura e a primeira prestação deve ser posterior.
+- Juros: percentagem fixa única sobre o capital; simples mensal sobre o capital; ou mensal sobre o saldo devedor. Capital e juros são divididos em prestações mensais, com o ajuste de centavos na última.
+- O mutuário, Diretor e Tesoureiro veem a entrega e o plano. Secretário, outros membros, outros grupos e AGROEI não veem esses dados financeiros.
+- Para quem não tem Android, o Tesoureiro escolhe um membro ativo ou perfil coletivo, indica valor, data, canal, referência e anexa comprovativo. O depósito fica pendente da validação normal; não credita saldo antes disso.
 
 ## Tabelas e segurança
-- `loans`, `loan_votes`, `group_loan_settings` com RLS: o membro vê os seus pedidos; a direção vê os pedidos e os votos; regras visíveis aos membros ativos. Outros grupos e a AGROEI não veem nada.
-- Escrita só por funções seguras: `submit_loan_request`, `vote_loan`, `cancel_loan_request`, `set_group_loan_settings` (com registo na Atividade).
-- Pedidos e votos não se apagam nem se alteram (triggers); documentos no bucket privado `comprovativos` (quem pediu, Diretor e Tesoureiro; o Secretário vota sem abrir os documentos).
+- `loans`, `loan_votes`, `group_loan_settings`, `loan_disbursements` e `loan_installments` com RLS. Entrega e plano são visíveis apenas ao mutuário, Diretor e Tesoureiro; outros grupos e AGROEI não veem nada.
+- Escrita só por funções seguras: `submit_loan_request`, `vote_loan`, `cancel_loan_request`, `set_group_loan_settings`, `disburse_loan` e `submit_member_deposit` (com registo na Atividade).
+- Pedidos, votos, entregas e prestações não se apagam nem se alteram (triggers); documentos no bucket privado `comprovativos`. O membro beneficiário ou integrante do perfil coletivo pode abrir o comprovativo de um depósito assistido que lhe pertence.
+
+## Ficheiros principais desta etapa
+- `src/lib/loans.ts`, `src/lib/loan-queries.ts`, `src/components/app/LoanParts.tsx`, `src/components/app/LoanDeliveryParts.tsx`
+- `src/components/app/TreasurerDepositDialog.tsx`, `src/lib/finance-queries.ts`, `src/routes/_authenticated/grupo/$groupId/depositos.tsx`, `atividade.tsx`
+- `src/test/loans.test.ts`, `scripts/test-rls-fase3.ts`, migrations da entrega/prestações, depósito assistido e leitura do comprovativo.
 
 ## Testes
-- `scripts/test-rls-fase3.ts`: 44/44 (inclui “duas aprovações não aprovam” e “rejeição não altera saldo”). Fase 1 91/91, Fase 2 45/45.
-- `src/test/loans.test.ts`: 15 testes de regras; total da interface 47/47.
-- Navegador: regras definidas pelo Diretor, pedido do membro, votos de Diretor e Tesoureiro (continua em análise), voto do Secretário (aprovado), membro vê “Aprovado”.
+- `scripts/test-rls-fase3.ts`: 68/68; Fase 1: 91/91; Fase 2: 45/45. Cobre os três métodos de juros, arredondamentos, permissões, imutabilidade, depósito individual/coletivo assistido e comprovativo.
+- Interface e regras: 53/53 em 5 ficheiros; `loans.test.ts`: 21 testes. Typecheck e build sem erros.
+- Navegador: Tesoureiro confirmou entrega sem anexo; plano de 6 prestações visível ao Tesoureiro e ao membro; depósito assistido M-Pesa de 750 MT ficou pendente; zero erros de consola. Grupo, documentos e contas fictícias removidos no fim.
 
 ## Pendente para a AGROEI
 - Empréstimos a não membros (padrinho) continuam por validar juridicamente.
