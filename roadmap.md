@@ -45,7 +45,8 @@
 - [x] Votação da direção com a regra da suspensão; rejeição com motivo; cancelamento pelo membro
 - [x] Regras por grupo: prazo de votação, garantia obrigatória, método e taxa de juros
 - [x] Testes (44/44 na base de dados; Fase 1 91/91; Fase 2 45/45; interface 47/47) e verificação no navegador
-- [ ] Desembolso externo registado pelo Tesoureiro, plano de prestações, juros e dívidas (próxima etapa, a pedido)
+- [ ] Desembolso externo registado pelo Tesoureiro, plano mensal de prestações e cálculo dos juros (em curso, pedido de 01/12)
+- [ ] Registo de pagamentos das prestações, dívidas e incumprimento (etapa seguinte, a pedido)
 - [ ] Empréstimos a não membros: aguarda validação jurídica da AGROEI
 
 ## Próximas fases (não iniciar sem pedido)
