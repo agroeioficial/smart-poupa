@@ -10,6 +10,7 @@ import {
   INTEREST_METHOD_HINT,
   INTEREST_METHOD_LABEL,
   LOAN_STATUS_LABEL,
+  canConfirmLoanDelivery,
   canOpenLoanDocuments,
   canVoteOnLoan,
   isOpenLoan,
@@ -24,6 +25,7 @@ import {
 import { ROLE_LABEL, sortRoles, type GroupRole } from "@/lib/roles";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import { ReceiptButton } from "@/components/app/FinanceParts";
+import { DisburseLoanDialog, LoanRepaymentPlan } from "@/components/app/LoanDeliveryParts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -239,6 +241,7 @@ export function LoanList({
 }) {
   const invalidate = useInvalidateLoans(groupId);
   const [action, setAction] = useState<{ kind: "rejeitar" | "cancelar"; loan: LoanRow } | null>(null);
+  const [deliveryFor, setDeliveryFor] = useState<LoanRow | null>(null);
   const [reason, setReason] = useState("");
 
   const vote = useMutation({
@@ -308,7 +311,7 @@ export function LoanList({
                   {l.rejection_reason ? <p className="text-sm text-destructive">Motivo da rejeição: {l.rejection_reason}</p> : null}
                   {l.status === "cancelado" ? <p className="text-sm text-muted-foreground">Cancelado por quem pediu{l.cancel_reason ? `: ${l.cancel_reason}` : "."}</p> : null}
                   {l.status === "aprovado" ? (
-                    <p className="text-sm text-success">Aprovado pela direção. O dinheiro é entregue fora da aplicação; o registo da entrega vem na etapa seguinte.</p>
+                    <p className="text-sm text-success">Aprovado pela direção. O Tesoureiro confirma a entrega do dinheiro para criar o plano de prestações.</p>
                   ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -324,11 +327,16 @@ export function LoanList({
                       <Button size="sm" variant="outline" onClick={() => { setReason(""); setAction({ kind: "rejeitar", loan: l }); }}><X /> Rejeitar</Button>
                     </>
                   ) : null}
+                  {canConfirmLoanDelivery(myRoles, l.status) ? (
+                    <Button size="sm" onClick={() => setDeliveryFor(l)}><Check /> Confirmar entrega</Button>
+                  ) : null}
                   {mine && open ? (
                     <Button size="sm" variant="ghost" onClick={() => { setReason(""); setAction({ kind: "cancelar", loan: l }); }}>Cancelar pedido</Button>
                   ) : null}
                 </div>
               </div>
+
+              {(mine || myRoles.includes("diretor") || myRoles.includes("tesoureiro")) ? <LoanRepaymentPlan loan={l} /> : null}
 
               {showVotes ? (
                 <div className="mt-4 border-t pt-3">
@@ -362,6 +370,8 @@ export function LoanList({
           );
         })}
       </div>
+
+      {deliveryFor ? <DisburseLoanDialog groupId={groupId} loan={deliveryFor} onClose={() => setDeliveryFor(null)} /> : null}
 
       <Dialog open={!!action} onOpenChange={(o) => !o && setAction(null)}>
         <DialogContent className="sm:max-w-md">

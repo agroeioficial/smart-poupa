@@ -7,6 +7,7 @@ import { depositsQuery, DEPOSITS_PAGE, groupSavingsQuery, mySavingsQuery, type D
 import { useGroupAccess } from "@/lib/use-group-access";
 import { canDecideOnDeposit, canManageFinance, formatMZN, DEPOSIT_STATUS_LABEL, type DepositStatus } from "@/lib/finance";
 import { PageHeader, EmptyState } from "@/components/app/PageHeader";
+import { TreasurerDepositDialog } from "@/components/app/TreasurerDepositDialog";
 import { DepositList, PaymentAccounts } from "@/components/app/FinanceParts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ function DepositsAdminPage() {
     d.submitted_by === user.id || d.member_id === membership?.id || (!!myProfileId && d.collective_profile_id === myProfileId);
   const canDecide = (d: DepositRow) => canDecideOnDeposit({ isMine: isMine(d), otherFinanceAdmins });
 
+  const [assistedDeposit, setAssistedDeposit] = useState(false);
   const [histStatus, setHistStatus] = useState<DepositStatus | "todos">("todos");
   const [page, setPage] = useState(0);
   const pending = useQuery({ ...depositsQuery(groupId, "pendente", 0), enabled: finance });
@@ -64,7 +66,11 @@ function DepositsAdminPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Depósitos" description="Confira cada comprovativo com o extrato antes de aprovar. Nada é apagado: correções fazem-se por estorno." />
+      <PageHeader
+        title="Depósitos"
+        description="Confira cada comprovativo com o extrato antes de aprovar. Nada é apagado: correções fazem-se por estorno."
+        actions={roles.includes("tesoureiro") ? <Button variant="outline" onClick={() => setAssistedDeposit(true)}>Registar por um membro</Button> : null}
+      />
       <div className="grid gap-3 sm:grid-cols-3">
         <Card className="p-5">
           <p className="text-sm text-muted-foreground">Poupança confirmada do grupo</p>
@@ -147,6 +153,7 @@ function DepositsAdminPage() {
           <PaymentAccounts groupId={groupId} manage />
         </TabsContent>
       </Tabs>
+      {assistedDeposit ? <TreasurerDepositDialog groupId={groupId} userId={user.id} onClose={() => setAssistedDeposit(false)} /> : null}
     </div>
   );
 }

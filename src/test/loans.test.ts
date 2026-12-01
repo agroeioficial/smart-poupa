@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildInstallmentPlan,
+  canConfirmLoanDelivery,
   canOpenLoanDocuments,
   canVoteOnLoan,
   loanApproval,
+  loanDeliveryProblem,
   loanRequestProblem,
   parseRate,
   parseTerm,
@@ -81,6 +84,53 @@ describe("Pedido de empréstimo", () => {
     expect(parseTerm("0")).toBeNull();
     expect(parseTerm("121")).toBeNull();
     expect(parseTerm("1,5")).toBeNull();
+  });
+});
+
+describe("Entrega e plano mensal de prestações", () => {
+  it("só o Tesoureiro confirma uma entrega já aprovada", () => {
+    expect(canConfirmLoanDelivery(["tesoureiro"], "aprovado")).toBe(true);
+    expect(canConfirmLoanDelivery(["diretor"], "aprovado")).toBe(false);
+    expect(canConfirmLoanDelivery(["secretario"], "aprovado")).toBe(false);
+    expect(canConfirmLoanDelivery(["tesoureiro"], "em_analise")).toBe(false);
+    expect(canConfirmLoanDelivery(["tesoureiro"], "desembolsado")).toBe(false);
+  });
+
+  it("percentagem fixa única: 12.000 MT a 10% geram 1.200 MT de juros", () => {
+    const p = buildInstallmentPlan({ amount: 12000, termMonths: 6, method: "fixa_unica", rate: 10, firstDueDate: "2027-01-15" });
+    expect(p.interestTotal).toBe(1200);
+    expect(p.totalDue).toBe(13200);
+    expect(p.installments.map((x) => x.total)).toEqual([2200, 2200, 2200, 2200, 2200, 2200]);
+  });
+
+  it("juro simples mensal: 12.000 MT a 10% por 6 meses geram 7.200 MT de juros", () => {
+    const p = buildInstallmentPlan({ amount: 12000, termMonths: 6, method: "simples_mensal", rate: 10, firstDueDate: "2027-01-15" });
+    expect(p.interestTotal).toBe(7200);
+    expect(p.totalDue).toBe(19200);
+    expect(p.installments.every((x) => x.interest === 1200 && x.total === 3200)).toBe(true);
+  });
+
+  it("juro sobre saldo diminui todos os meses com o capital em dívida", () => {
+    const p = buildInstallmentPlan({ amount: 12000, termMonths: 6, method: "sobre_saldo", rate: 10, firstDueDate: "2027-01-15" });
+    expect(p.installments.map((x) => x.interest)).toEqual([1200, 1000, 800, 600, 400, 200]);
+    expect(p.installments.map((x) => x.total)).toEqual([3200, 3000, 2800, 2600, 2400, 2200]);
+    expect(p.interestTotal).toBe(4200);
+    expect(p.totalDue).toBe(16200);
+  });
+
+  it("os arredondamentos ficam na última prestação sem perder centavos", () => {
+    const p = buildInstallmentPlan({ amount: 10000, termMonths: 3, method: "fixa_unica", rate: 10, firstDueDate: "2027-01-31" });
+    expect(p.installments.map((x) => x.principal)).toEqual([3333.33, 3333.33, 3333.34]);
+    expect(p.installments.map((x) => x.interest)).toEqual([333.33, 333.33, 333.34]);
+    expect(p.installments.map((x) => x.total)).toEqual([3666.66, 3666.66, 3666.68]);
+    expect(p.totalDue).toBe(11000);
+    expect(p.installments.map((x) => x.dueDate)).toEqual(["2027-01-31", "2027-02-28", "2027-03-31"]);
+  });
+
+  it("a entrega não pode ser futura e a primeira prestação vem depois", () => {
+    expect(loanDeliveryProblem("2026-12-02", "2027-01-02", "2026-12-01")).not.toBeNull();
+    expect(loanDeliveryProblem("2026-12-01", "2026-12-01", "2026-12-01")).not.toBeNull();
+    expect(loanDeliveryProblem("2026-12-01", "2027-01-01", "2026-12-01")).toBeNull();
   });
 });
 

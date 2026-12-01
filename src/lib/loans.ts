@@ -124,3 +124,89 @@ export function voteDeadlinePassed(createdAt: string, deadlineDays: number | nul
 export function canOpenLoanDocuments(opts: { myRoles: GroupRole[]; isMine: boolean }) {
   return opts.isMine || opts.myRoles.includes("diretor") || opts.myRoles.includes("tesoureiro");
 }
+
+/** Só o Tesoureiro confirma uma entrega já aprovada; não há comprovativo de desembolso. */
+export function canConfirmLoanDelivery(myRoles: GroupRole[], status: LoanStatus) {
+  return myRoles.includes("tesoureiro") && status === "aprovado";
+}
+
+export type InstallmentPlanRow = {
+  installmentNumber: number;
+  dueDate: string;
+  principal: number;
+  interest: number;
+  total: number;
+};
+
+export type InstallmentPlan = {
+  installments: InstallmentPlanRow[];
+  interestTotal: number;
+  totalDue: number;
+};
+
+function monthAnniversary(isoDate: string, offset: number) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const target = month + offset;
+  const lastDay = new Date(Date.UTC(year, target + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, target, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
+/**
+ * Plano mensal em centavos, para coincidir com disburse_loan na base de dados.
+ * Capital em parcelas iguais (a última recebe os arredondamentos). Na taxa fixa única e no
+ * juro simples, o juro total também é dividido; no juro sobre saldo, calcula-se mês a mês.
+ */
+export function buildInstallmentPlan(opts: {
+  amount: number;
+  termMonths: number;
+  method: InterestMethod | null;
+  rate: number | null;
+  firstDueDate: string;
+}): InstallmentPlan {
+  const { amount, termMonths, method, rate, firstDueDate } = opts;
+  if (!method || rate === null || !Number.isInteger(termMonths) || termMonths < 1 || !firstDueDate) {
+    return { installments: [], interestTotal: 0, totalDue: amount };
+  }
+  const amountCents = Math.round(amount * 100);
+  const principalBase = Math.floor(amountCents / termMonths);
+  const fixedInterest = method === "fixa_unica"
+    ? Math.round((amountCents * rate) / 100)
+    : method === "simples_mensal"
+      ? Math.round((amountCents * rate * termMonths) / 100)
+      : null;
+  const interestBase = fixedInterest === null ? null : Math.floor(fixedInterest / termMonths);
+  let opening = amountCents;
+  let interestTotal = 0;
+  const installments: InstallmentPlanRow[] = [];
+  for (let i = 1; i <= termMonths; i++) {
+    const principal = i < termMonths ? principalBase : amountCents - principalBase * (termMonths - 1);
+    const interest = method === "sobre_saldo"
+      ? Math.round((opening * rate) / 100)
+      : i < termMonths
+        ? interestBase!
+        : fixedInterest! - interestBase! * (termMonths - 1);
+    interestTotal += interest;
+    installments.push({
+      installmentNumber: i,
+      dueDate: monthAnniversary(firstDueDate, i - 1),
+      principal: principal / 100,
+      interest: interest / 100,
+      total: (principal + interest) / 100,
+    });
+    opening -= principal;
+  }
+  return { installments, interestTotal: interestTotal / 100, totalDue: (amountCents + interestTotal) / 100 };
+}
+
+export function loanDeliveryProblem(disbursementDate: string, firstDueDate: string, today: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(disbursementDate)) return "Indique a data da entrega.";
+  if (disbursementDate > today) return "A data da entrega não pode ser no futuro.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(firstDueDate) || firstDueDate <= disbursementDate) {
+    return "A primeira prestação deve vencer depois da data da entrega.";
+  }
+  return null;
+}

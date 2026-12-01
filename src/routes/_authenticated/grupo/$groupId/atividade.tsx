@@ -58,6 +58,7 @@ const ACTION_LABEL: Record<string, string> = {
   emprestimo_aprovado: "Empréstimo aprovado pela direção",
   emprestimo_rejeitado: "Empréstimo rejeitado",
   emprestimo_cancelado: "Pedido de empréstimo cancelado",
+  emprestimo_desembolsado: "Entrega de empréstimo confirmada e plano criado",
   regras_emprestimo_alteradas: "Regras de empréstimo alteradas",
 };
 

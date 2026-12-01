@@ -61,6 +61,23 @@ export type DepositRow = {
   reversal: { reason: string | null; created_at: string } | null;
 };
 
+/** Membros ativos que podem receber um depósito registado pelo Tesoureiro. */
+export const depositTargetsQuery = (groupId: string) =>
+  queryOptions({
+    queryKey: ["deposit-targets", groupId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("group_members")
+        .select("id, full_name")
+        .eq("group_id", groupId)
+        .eq("status", "ativo")
+        .order("full_name")
+        .limit(1000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
 export const DEPOSITS_PAGE = 25;
 
 /** Depósitos visíveis ao utilizador (RLS: os seus, os do seu perfil coletivo, ou todos se for Diretor/Tesoureiro). */

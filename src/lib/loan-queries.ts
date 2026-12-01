@@ -39,6 +39,26 @@ export const loanSettingsQuery = (groupId: string) =>
 
 export type LoanVote = { memberId: string; name: string | null; vote: "aprovado" | "rejeitado"; reason: string | null; created_at: string };
 
+export type LoanDisbursement = {
+  id: string;
+  amount: number;
+  disbursement_date: string;
+  first_installment_date: string;
+  interest_total: number;
+  total_due: number;
+  created_at: string;
+  created_by_name: string | null;
+};
+
+export type LoanInstallment = {
+  id: string;
+  installment_number: number;
+  due_date: string;
+  principal_amount: number;
+  interest_amount: number;
+  total_amount: number;
+};
+
 export type LoanRow = {
   id: string;
   member_id: string;
@@ -57,6 +77,8 @@ export type LoanRow = {
   cancel_reason: string | null;
   created_at: string;
   votes: LoanVote[];
+  disbursement: LoanDisbursement | null;
+  installments: LoanInstallment[];
 };
 
 export type LoanScope = "abertos" | "historico" | { memberId: string };
@@ -75,7 +97,10 @@ export const loansQuery = (groupId: string, scope: LoanScope) =>
           `id, member_id, amount, term_months, purpose, guarantee_description, guarantee_path, declaration_path,
            interest_method, interest_rate, status, decided_at, rejection_reason, cancel_reason, created_at,
            borrower:group_members!loans_member_id_fkey(full_name),
-           loan_votes(voter_member_id, vote, reason, created_at, voter:group_members!loan_votes_voter_member_id_fkey(full_name))`,
+           loan_votes(voter_member_id, vote, reason, created_at, voter:group_members!loan_votes_voter_member_id_fkey(full_name)),
+           loan_disbursements(id, amount, disbursement_date, first_installment_date, interest_total, total_due, created_at,
+             creator:group_members!loan_disbursements_created_by_member_fkey(full_name)),
+           loan_installments(id, installment_number, due_date, principal_amount, interest_amount, total_amount)`, 
         )
         .eq("group_id", groupId);
       if (scope === "abertos") q = q.in("status", ["submetido", "em_analise"]);
@@ -107,6 +132,24 @@ export const loansQuery = (groupId: string, scope: LoanScope) =>
           reason: v.reason,
           created_at: v.created_at,
         })),
+        disbursement: l.loan_disbursements ? {
+          id: l.loan_disbursements.id,
+          amount: Number(l.loan_disbursements.amount),
+          disbursement_date: l.loan_disbursements.disbursement_date,
+          first_installment_date: l.loan_disbursements.first_installment_date,
+          interest_total: Number(l.loan_disbursements.interest_total),
+          total_due: Number(l.loan_disbursements.total_due),
+          created_at: l.loan_disbursements.created_at,
+          created_by_name: l.loan_disbursements.creator?.full_name ?? null,
+        } : null,
+        installments: (l.loan_installments ?? []).map((p) => ({
+          id: p.id,
+          installment_number: p.installment_number,
+          due_date: p.due_date,
+          principal_amount: Number(p.principal_amount),
+          interest_amount: Number(p.interest_amount),
+          total_amount: Number(p.total_amount ?? 0),
+        })).sort((a, b) => a.installment_number - b.installment_number),
       }));
     },
   });
