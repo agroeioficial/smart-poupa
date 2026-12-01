@@ -26,6 +26,7 @@ export type Database = {
           member_name: string
           role: Database["public"]["Enums"]["group_role"]
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -70,17 +71,18 @@ export type Database = {
           action: string
           actor_id: string | null
           created_at: string
-          details: Json
+          details: NonNullable<Json>
           entity: string
           entity_id: string | null
           group_id: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           entity: string
           entity_id?: string | null
           group_id?: string | null
@@ -90,7 +92,7 @@ export type Database = {
           action?: string
           actor_id?: string | null
           created_at?: string
-          details?: Json
+          details?: NonNullable<Json>
           entity?: string
           entity_id?: string | null
           group_id?: string | null
@@ -116,6 +118,7 @@ export type Database = {
           relation_type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -166,6 +169,7 @@ export type Database = {
           submitted_by_member: string
           transaction_ref: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           channel: Database["public"]["Enums"]["payment_channel"]
@@ -262,6 +266,7 @@ export type Database = {
           member_id: string | null
           member_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -306,6 +311,7 @@ export type Database = {
           updated_by: string | null
           vote_deadline_days: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -345,6 +351,7 @@ export type Database = {
           member_id: string
           role: Database["public"]["Enums"]["group_role"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -393,6 +400,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           collective_profile_id?: string | null
           created_at?: string
@@ -451,6 +459,7 @@ export type Database = {
           institution: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_number: string
           active?: boolean
@@ -498,6 +507,7 @@ export type Database = {
           status: Database["public"]["Enums"]["group_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -535,6 +545,7 @@ export type Database = {
           voter_member_id: string
           voter_user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -600,6 +611,7 @@ export type Database = {
           term_months: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           cancel_reason?: string | null
@@ -670,6 +682,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           document_number: string
@@ -724,6 +737,7 @@ export type Database = {
           phone: string
           relationship: string
         }
+        ComputedFields: never
         Insert: {
           changed_by?: string | null
           created_at?: string
@@ -777,6 +791,7 @@ export type Database = {
           member_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           birth_date?: string | null
@@ -827,6 +842,7 @@ export type Database = {
           voter_member_id: string
           voter_user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -889,6 +905,7 @@ export type Database = {
           status: Database["public"]["Enums"]["request_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           from_roles?: Database["public"]["Enums"]["group_role"][] | null
@@ -953,6 +970,7 @@ export type Database = {
           email: string
           role: Database["public"]["Enums"]["platform_role"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -972,6 +990,7 @@ export type Database = {
           role: Database["public"]["Enums"]["platform_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -994,6 +1013,7 @@ export type Database = {
           phone: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name?: string
@@ -1024,6 +1044,7 @@ export type Database = {
           reason: string | null
           reverses_entry_id: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           collective_profile_id?: string | null
@@ -1115,7 +1136,10 @@ export type Database = {
       }
       _check_not_self_finance: {
         Args: {
-          _d: Database["public"]["Tables"]["deposits"]["Row"]
+          _d: Omit<
+            Database["public"]["Tables"]["deposits"]["Row"],
+            Database["public"]["Tables"]["deposits"]["ComputedFields"]
+          >
           _uid: string
         }
         Returns: undefined
@@ -1151,7 +1175,10 @@ export type Database = {
       _open_board_request: {
         Args: {
           _kind: string
-          _m: Database["public"]["Tables"]["group_members"]["Row"]
+          _m: Omit<
+            Database["public"]["Tables"]["group_members"]["Row"],
+            Database["public"]["Tables"]["group_members"]["ComputedFields"]
+          >
           _reason: string
           _roles: Database["public"]["Enums"]["group_role"][]
           _status: Database["public"]["Enums"]["member_status"]
@@ -1159,13 +1186,16 @@ export type Database = {
         }
         Returns: Database["public"]["Enums"]["request_status"]
       }
-      _purge_allowed: { Args: never; Returns: boolean }
+      _purge_allowed: { Args: Record<PropertyKey, never>; Returns: boolean }
       _req: { Args: { _label: string; _v: string }; Returns: string }
       _set_roles_logged: {
         Args: {
           _by: string
           _label: string
-          _m: Database["public"]["Tables"]["group_members"]["Row"]
+          _m: Omit<
+            Database["public"]["Tables"]["group_members"]["Row"],
+            Database["public"]["Tables"]["group_members"]["ComputedFields"]
+          >
           _roles: Database["public"]["Enums"]["group_role"][]
         }
         Returns: Database["public"]["Enums"]["group_role"][]
@@ -1178,14 +1208,20 @@ export type Database = {
       _valid_email: { Args: { _email: string }; Returns: boolean }
       _validate_roles_change: {
         Args: {
-          _m: Database["public"]["Tables"]["group_members"]["Row"]
+          _m: Omit<
+            Database["public"]["Tables"]["group_members"]["Row"],
+            Database["public"]["Tables"]["group_members"]["ComputedFields"]
+          >
           _roles: Database["public"]["Enums"]["group_role"][]
         }
         Returns: undefined
       }
       _validate_status_change: {
         Args: {
-          _m: Database["public"]["Tables"]["group_members"]["Row"]
+          _m: Omit<
+            Database["public"]["Tables"]["group_members"]["Row"],
+            Database["public"]["Tables"]["group_members"]["ComputedFields"]
+          >
           _status: Database["public"]["Enums"]["member_status"]
         }
         Returns: undefined
