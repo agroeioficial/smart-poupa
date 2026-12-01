@@ -534,6 +534,143 @@ export type Database = {
         }
         Relationships: []
       }
+      loan_disbursements: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string
+          created_by_member: string
+          disbursement_date: string
+          first_installment_date: string
+          group_id: string
+          id: string
+          interest_total: number
+          loan_id: string
+          member_id: string
+          total_due: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          created_by: string
+          created_by_member: string
+          disbursement_date: string
+          first_installment_date: string
+          group_id: string
+          id?: string
+          interest_total: number
+          loan_id: string
+          member_id: string
+          total_due: number
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string
+          created_by_member?: string
+          disbursement_date?: string
+          first_installment_date?: string
+          group_id?: string
+          id?: string
+          interest_total?: number
+          loan_id?: string
+          member_id?: string
+          total_due?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loan_disbursements_created_by_member_fkey"
+            columns: ["created_by_member"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loan_disbursements_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loan_disbursements_loan_id_fkey"
+            columns: ["loan_id"]
+            isOneToOne: true
+            referencedRelation: "loans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loan_disbursements_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loan_installments: {
+        Row: {
+          created_at: string
+          due_date: string
+          group_id: string
+          id: string
+          installment_number: number
+          interest_amount: number
+          loan_id: string
+          member_id: string
+          principal_amount: number
+          total_amount: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          due_date: string
+          group_id: string
+          id?: string
+          installment_number: number
+          interest_amount: number
+          loan_id: string
+          member_id: string
+          principal_amount: number
+          total_amount?: never
+        }
+        Update: {
+          created_at?: string
+          due_date?: string
+          group_id?: string
+          id?: string
+          installment_number?: number
+          interest_amount?: number
+          loan_id?: string
+          member_id?: string
+          principal_amount?: number
+          total_amount?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loan_installments_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loan_installments_loan_id_fkey"
+            columns: ["loan_id"]
+            isOneToOne: false
+            referencedRelation: "loans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loan_installments_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       loan_votes: {
         Row: {
           created_at: string
@@ -1280,6 +1417,14 @@ export type Database = {
         }
         Returns: string
       }
+      disburse_loan: {
+        Args: {
+          _disbursement_date: string
+          _first_installment_date: string
+          _loan_id: string
+        }
+        Returns: string
+      }
       group_board: {
         Args: { _group_id: string }
         Returns: {
@@ -1427,6 +1572,21 @@ export type Database = {
           _guarantee_path?: string
           _purpose: string
           _term_months: number
+        }
+        Returns: string
+      }
+      submit_member_deposit: {
+        Args: {
+          _amount: number
+          _channel: Database["public"]["Enums"]["payment_channel"]
+          _collective_profile_id: string
+          _deposit_date: string
+          _group_id: string
+          _member_id: string
+          _notes?: string
+          _payment_account_id: string
+          _receipt_path: string
+          _transaction_ref: string
         }
         Returns: string
       }
