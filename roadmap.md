@@ -48,7 +48,8 @@
 - [x] Entrega externa confirmada pelo Tesoureiro, sem comprovativo, plano mensal de prestações e cálculo dos três métodos de juros (01/12)
 - [x] Depósito registado pelo Tesoureiro em nome de membro sem Android ou perfil coletivo, com comprovativo e validação normal (01/12)
 - [x] Testes desta etapa: Fase 3 68/68; Fase 1 91/91; Fase 2 45/45; interface 53/53; fluxos no navegador e limpeza dos dados fictícios
-- [ ] Registo de pagamentos das prestações, dívidas e incumprimento (etapa seguinte, a pedido)
+- [x] Decisões 02/12: membros a 10% ao mês sobre o valor emprestado; sem outro administrador, um membro ativo vota
+- [ ] Registo de pagamentos das prestações, dívidas e incumprimento (etapa seguinte, a pedido): renovação automática a 10% sobre o remanescente; pagamento parcial abate juros primeiro
 - [ ] Empréstimos a não membros: aguarda validação jurídica da AGROEI
 
 ## Próximas fases (não iniciar sem pedido)

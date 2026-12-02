@@ -1383,6 +1383,7 @@ export type Database = {
         Args: { _group: string; _uid: string }
         Returns: boolean
       }
+      can_vote_loan: { Args: { _loan: string; _uid: string }; Returns: boolean }
       cancel_loan_request: {
         Args: { _loan_id: string; _reason?: string }
         Returns: undefined

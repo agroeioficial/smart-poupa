@@ -7,6 +7,7 @@ import {
   loanApproval,
   loanDeliveryProblem,
   loanRequestProblem,
+  MEMBER_LOAN_INTEREST,
   parseRate,
   parseTerm,
   voteDeadlinePassed,
@@ -41,6 +42,23 @@ describe("Aprovação do empréstimo (mesma regra da suspensão)", () => {
     expect(r.need).toBe(2);
     expect(r.state).toBe("pendente");
     expect(loanApproval({ board: board3, borrowerMemberId: "t", votes: [ok("d"), ok("s")] }).state).toBe("aprovado");
+  });
+  it("sem outro administrador, qualquer membro ativo vota e basta 1 aprovação (02/12)", () => {
+    const solo = [adm("d", "diretor")];
+    const r = loanApproval({ board: solo, borrowerMemberId: "d", votes: [] });
+    expect(r.membersVote).toBe(true);
+    expect(r.state).toBe("pendente");
+    expect(loanApproval({ board: solo, borrowerMemberId: "d", votes: [ok("m")] }).state).toBe("aprovado");
+    expect(loanApproval({ board: solo, borrowerMemberId: "d", votes: [no("m")] }).state).toBe("rejeitado");
+    expect(canVoteOnLoan({ myRoles: ["membro"], membersVote: r.membersVote, myMemberId: "m", borrowerMemberId: "d", status: "submetido", alreadyVoted: false })).toBe(true);
+  });
+  it("havendo outro administrador, membros comuns não votam", () => {
+    expect(loanApproval({ board: board3, borrowerMemberId: "m", votes: [] }).membersVote).toBe(false);
+  });
+  it("membros pagam sempre 10% ao mês sobre o valor emprestado", () => {
+    const p = buildInstallmentPlan({ amount: 5000, termMonths: 6, ...MEMBER_LOAN_INTEREST, firstDueDate: "2027-01-01" });
+    expect(p.interestTotal).toBe(3000);
+    expect(p.installments.every((x) => x.interest === 500)).toBe(true);
   });
   it("com um só administrador (que não é quem pede), basta ele", () => {
     expect(loanApproval({ board: [adm("d", "diretor")], borrowerMemberId: "m", votes: [ok("d")] }).state).toBe("aprovado");

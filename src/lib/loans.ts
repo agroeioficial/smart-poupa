@@ -39,6 +39,10 @@ export const INTEREST_METHOD_HINT: Record<InterestMethod, string> = {
   sobre_saldo: "A taxa aplica-se todos os meses sobre o capital ainda em dívida.",
 };
 
+/** Decisão da AGROEI (02/12/2026): empréstimos a membros têm sempre 10% ao mês sobre o valor emprestado. */
+export const MEMBER_LOAN_INTEREST = { method: "simples_mensal" as InterestMethod, rate: 10 };
+export const MEMBER_LOAN_INTEREST_TEXT = "10% ao mês sobre o valor emprestado";
+
 export function isOpenLoan(status: LoanStatus) {
   return status === "submetido" || status === "em_analise";
 }
@@ -82,6 +86,7 @@ export function loanRequestProblem(v: {
  * Votação do pedido (igual a _loan_vote_state na base de dados): a direção ativa conta-se sem o requerente,
  * com a mesma regra da suspensão — 1 → basta 1; 2 → os 2; 3 ou mais → 3 aprovações que cubram
  * Diretor, Tesoureiro e Secretário. Uma rejeição rejeita.
+ * Sem outro administrador (ex.: o único administrador pede), qualquer outro membro ativo vota e basta 1 aprovação.
  */
 export function loanApproval(opts: {
   board: { memberId: string; roles: GroupRole[] }[];
@@ -89,24 +94,34 @@ export function loanApproval(opts: {
   votes: { memberId: string; vote: "aprovado" | "rejeitado" }[];
 }) {
   const eligible = opts.board.filter((b) => b.memberId !== opts.borrowerMemberId && isAdmin(b.roles));
+  const rejected = opts.votes.some((v) => v.vote === "rejeitado");
+  if (eligible.length === 0) {
+    const have = opts.votes.filter((v) => v.vote === "aprovado" && v.memberId !== opts.borrowerMemberId).length;
+    const state: "aprovado" | "rejeitado" | "pendente" = rejected ? "rejeitado" : have >= 1 ? "aprovado" : "pendente";
+    return { state, need: 1, have: Math.min(have, 1), missingRoles: [] as GroupRole[], eligible, membersVote: true };
+  }
   const progress = approvalProgress({
     eligible,
     approvals: opts.votes.filter((v) => v.vote === "aprovado").map((v) => v.memberId),
-    rejected: opts.votes.some((v) => v.vote === "rejeitado"),
+    rejected,
   });
-  return { ...progress, eligible };
+  return { ...progress, eligible, membersVote: false };
 }
 
-/** Só a direção vota, nunca no próprio pedido, uma só vez e enquanto o pedido está aberto. */
+/**
+ * Só a direção vota (ou qualquer membro ativo quando não há outro administrador), nunca no próprio pedido,
+ * uma só vez e enquanto o pedido está aberto.
+ */
 export function canVoteOnLoan(opts: {
   myRoles: GroupRole[];
+  membersVote?: boolean;
   myMemberId: string | null;
   borrowerMemberId: string;
   status: LoanStatus;
   alreadyVoted: boolean;
 }) {
   return (
-    isAdmin(opts.myRoles) &&
+    (isAdmin(opts.myRoles) || !!opts.membersVote) &&
     !!opts.myMemberId &&
     opts.myMemberId !== opts.borrowerMemberId &&
     isOpenLoan(opts.status) &&

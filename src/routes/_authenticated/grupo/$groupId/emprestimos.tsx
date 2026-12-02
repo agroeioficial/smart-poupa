@@ -39,7 +39,7 @@ function LoansPage() {
   const settings = settingsQ.data ?? DEFAULT_LOAN_SETTINGS;
   const board = useQuery(boardQuery(groupId));
   const mine = useQuery({ ...loansQuery(groupId, { memberId: memberId ?? "" }), enabled: !!memberId });
-  const open = useQuery({ ...loansQuery(groupId, "abertos"), enabled: admin });
+  const open = useQuery({ ...loansQuery(groupId, "abertos"), enabled: !!memberId });
   const history = useQuery({ ...loansQuery(groupId, "historico"), enabled: admin });
 
   const pendingForMe = (open.data ?? []).filter(
@@ -54,6 +54,8 @@ function LoansPage() {
   ) : (
     <LoanList {...listProps} loans={mine.data} showVotes={admin} />
   );
+  // Sem outro administrador, os membros decidem: a base de dados só lhes mostra os pedidos que podem votar.
+  const toDecide = (open.data ?? []).filter((l) => l.member_id !== memberId);
 
   return (
     <div className="space-y-6">
@@ -90,10 +92,18 @@ function LoansPage() {
           </TabsContent>
         </Tabs>
       ) : (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">Os meus pedidos</h2>
-          {myList}
-        </section>
+        <>
+          {toDecide.length ? (
+            <section>
+              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">Para decidir</h2>
+              <LoanList {...listProps} loans={toDecide} showVotes />
+            </section>
+          ) : null}
+          <section>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">Os meus pedidos</h2>
+            {myList}
+          </section>
+        </>
       )}
 
       <RequestLoanDialog groupId={groupId} userId={user.id} settings={settings} open={requesting} onOpenChange={setRequesting} />

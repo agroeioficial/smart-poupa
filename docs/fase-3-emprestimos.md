@@ -16,6 +16,11 @@ etapa seguinte da Fase 3. A aplicação regista operações feitas fora dela; n�
 - O mutuário, Diretor e Tesoureiro veem a entrega e o plano. Secretário, outros membros, outros grupos e AGROEI não veem esses dados financeiros.
 - Para quem não tem Android, o Tesoureiro escolhe um membro ativo ou perfil coletivo, indica valor, data, canal, referência e anexa comprovativo. O depósito fica pendente da validação normal; não credita saldo antes disso.
 
+## Decisões da AGROEI de 02/12
+- Membros pagam sempre 10% ao mês sobre o valor emprestado (ex.: 5.000 MT em 6 meses → 3.000 MT de juros). O método e a taxa das Definições ficam para empréstimos a não membros.
+- Sem outro administrador para votar (ex.: o único administrador pede), qualquer outro membro ativo pode votar; basta 1 aprovação e uma rejeição rejeita.
+- Para a etapa de pagamentos: ao vencer o prazo, a dívida renova automaticamente com 10% sobre o que falta; pagamentos parciais abatem primeiro os juros e depois o capital.
+
 ## Tabelas e segurança
 - `loans`, `loan_votes`, `group_loan_settings`, `loan_disbursements` e `loan_installments` com RLS. Entrega e plano são visíveis apenas ao mutuário, Diretor e Tesoureiro; outros grupos e AGROEI não veem nada.
 - Escrita só por funções seguras: `submit_loan_request`, `vote_loan`, `cancel_loan_request`, `set_group_loan_settings`, `disburse_loan` e `submit_member_deposit` (com registo na Atividade).

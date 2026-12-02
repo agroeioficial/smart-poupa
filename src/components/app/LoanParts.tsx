@@ -8,6 +8,7 @@ import type { LoanRow, LoanSettings } from "@/lib/loan-queries";
 import { RECEIPT_TYPES, daysSince, formatMZN, parseAmount, receiptProblem } from "@/lib/finance";
 import {
   INTEREST_METHOD_HINT,
+  MEMBER_LOAN_INTEREST_TEXT,
   INTEREST_METHOD_LABEL,
   LOAN_STATUS_LABEL,
   canConfirmLoanDelivery,
@@ -51,13 +52,13 @@ export function interestText(method: LoanSettings["interest_method"], rate: numb
 /* ===================== Regras do grupo ===================== */
 
 export function LoanRulesSummary({ settings }: { settings: LoanSettings }) {
-  const interest = interestText(settings.interest_method, settings.interest_rate);
+  const interest = MEMBER_LOAN_INTEREST_TEXT;
   return (
     <Card className="grid gap-4 p-5 text-sm sm:grid-cols-3">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Juros do grupo</p>
-        <p className="mt-1 font-medium text-foreground">{interest ?? "Ainda não definidos pela direção"}</p>
-        {settings.interest_method ? <p className="text-xs text-muted-foreground">{INTEREST_METHOD_HINT[settings.interest_method]}</p> : null}
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Juros para membros</p>
+        <p className="mt-1 font-medium text-foreground">{interest}</p>
+        <p className="text-xs text-muted-foreground">Igual para todos os membros. Se a dívida passar do prazo, renova com 10% ao mês sobre o que falta.</p>
       </div>
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Garantia</p>
@@ -111,7 +112,7 @@ export function RequestLoanDialog({
   const invalidate = useInvalidateLoans(groupId);
   const [declaration, setDeclaration] = useState<File | null>(null);
   const [guarantee, setGuarantee] = useState<File | null>(null);
-  const interest = interestText(settings.interest_method, settings.interest_rate);
+  const interest = MEMBER_LOAN_INTEREST_TEXT;
 
   function reset() { setDeclaration(null); setGuarantee(null); }
 
@@ -177,7 +178,7 @@ export function RequestLoanDialog({
             </div>
           </div>
           <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-            Juros do grupo: <strong className="text-foreground">{interest ?? "ainda não definidos pela direção"}</strong>
+            Juros: <strong className="text-foreground">{interest}</strong>
           </p>
           <div className="space-y-1.5">
             <Label htmlFor="loan-purpose">Finalidade *</Label>
@@ -281,7 +282,7 @@ export function LoanList({
           const open = isOpenLoan(l.status);
           const progress = loanApproval({ board: boardInput, borrowerMemberId: l.member_id, votes: l.votes });
           const myVote = l.votes.find((v) => v.memberId === myMemberId);
-          const voteable = canVoteOnLoan({ myRoles, myMemberId, borrowerMemberId: l.member_id, status: l.status, alreadyVoted: !!myVote });
+          const voteable = canVoteOnLoan({ myRoles, membersVote: progress.membersVote, myMemberId, borrowerMemberId: l.member_id, status: l.status, alreadyVoted: !!myVote });
           const late = open && voteDeadlinePassed(l.created_at, settings.vote_deadline_days);
           const days = daysSince(l.created_at);
           const interest = interestText(l.interest_method, l.interest_rate);
@@ -341,7 +342,7 @@ export function LoanList({
               {showVotes ? (
                 <div className="mt-4 border-t pt-3">
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Votos da direção{open ? ` · ${progress.have} de ${progress.need} aprovações` : ""}
+                    {progress.membersVote ? "Votos dos membros (sem outro administrador)" : "Votos da direção"}{open ? ` · ${progress.have} de ${progress.need} aprovações` : ""}
                     {open && progress.missingRoles.length ? ` · falta: ${progress.missingRoles.map((r) => ROLE_LABEL[r]).join(", ")}` : ""}
                   </p>
                   {mine && !l.votes.length && open ? <p className="text-xs text-muted-foreground">É um pedido seu: não vota nele.</p> : null}
@@ -455,11 +456,11 @@ export function LoanSettingsForm({ groupId, settings }: { groupId: string; setti
       <Card className="space-y-4 p-5 sm:p-6">
         <div>
           <h2 className="font-semibold">Regras de empréstimo</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Aplicam-se aos novos pedidos. Os pedidos já feitos mantêm os juros do momento em que foram enviados.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Membros pagam sempre {MEMBER_LOAN_INTEREST_TEXT}. O método e a taxa abaixo ficam reservados aos empréstimos a não membros, ainda não disponíveis.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>Método de juros</Label>
+            <Label>Método de juros (não membros)</Label>
             <Select value={method} onValueChange={setMethod}>
               <SelectTrigger aria-label="Método de juros"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -472,7 +473,7 @@ export function LoanSettingsForm({ groupId, settings }: { groupId: string; setti
             {method !== "nenhum" ? <p className="text-xs text-muted-foreground">{INTEREST_METHOD_HINT[method as InterestMethod]}</p> : null}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="ls-rate">Taxa de juros (%)</Label>
+            <Label htmlFor="ls-rate">Taxa de juros para não membros (%)</Label>
             <Input id="ls-rate" name="rate" inputMode="decimal" disabled={method === "nenhum"}
               defaultValue={settings.interest_rate === null ? "" : String(settings.interest_rate).replace(".", ",")} placeholder="Ex.: 10" />
           </div>

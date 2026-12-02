@@ -92,9 +92,9 @@ try {
   const { data: loan2, error: eL2 } = await submit("memA2", { _declaration_path: d2, _guarantee_description: "Motorizada", _guarantee_path: g2 });
   check("Pedido com garantia é aceite", !eL2, eL2?.message);
   const { data: l2row } = await cl.memA2.from("loans").select("interest_method, interest_rate").eq("id", loan2 as string).single();
-  check("Pedido guarda os juros em vigor (10%, fixa única)", l2row?.interest_method === "fixa_unica" && Number(l2row?.interest_rate) === 10);
+  check("Pedido de membro guarda sempre 10% ao mês, mesmo com outra regra do grupo", l2row?.interest_method === "simples_mensal" && Number(l2row?.interest_rate) === 10);
   const { data: l1after } = await cl.memA1.from("loans").select("interest_rate").eq("id", loan1 as string).single();
-  check("Pedido anterior não muda com as novas regras", l1after?.interest_rate === null);
+  check("Todos os pedidos de membros têm 10% ao mês", Number(l1after?.interest_rate) === 10);
 
   // ---------- Visibilidade ----------
   const sees = async (n: string, id: string) => ((await cl[n].from("loans").select("id").eq("id", id)).data?.length ?? 0) === 1;
@@ -168,7 +168,7 @@ try {
   const dB = `${gB}/${users.dirB}/emprestimos/${crypto.randomUUID()}.pdf`;
   await cl.dirB.storage.from("comprovativos").upload(dB, PDF, { contentType: "application/pdf" }); uploaded.push(dB);
   const { error: eSolo } = await cl.dirB.rpc("submit_loan_request", { _group_id: gB, _amount: 100, _term_months: 1, _purpose: "Teste solo", _declaration_path: dB } as any);
-  check("Único administrador não pede sem outro administrador para decidir", !!eSolo);
+  check("Sem nenhum outro membro ativo para votar, o pedido é recusado", !!eSolo);
 
   // ---------- Entrega confirmada pelo Tesoureiro e plano de prestações ----------
   const disburse = (n: string, id: string, date = "2026-12-01", first = "2027-01-01") =>
@@ -176,20 +176,19 @@ try {
   check("Só o Tesoureiro confirma a entrega",
     !!(await disburse("dirA", loan3 as string)).error && !!(await disburse("secA", loan3 as string)).error &&
     !!(await disburse("memA1", loan3 as string)).error && !!(await disburse("dirB", loan3 as string)).error);
-  check("Pedido antigo sem juros definidos não gera plano", !!(await disburse("tesA", loan1 as string)).error);
   check("Entrega futura e primeira prestação inválida são recusadas",
     !!(await disburse("tesA", loan3 as string, "2099-01-01", "2099-02-01")).error &&
     !!(await disburse("tesA", loan3 as string, "2026-12-01", "2026-12-01")).error);
   const { data: delivery3, error: eDelivery } = await disburse("tesA", loan3 as string);
   check("Tesoureiro confirma a entrega sem comprovativo", !eDelivery && !!delivery3, eDelivery?.message);
   const { data: deliveryRow3 } = await cl.tesA.from("loan_disbursements").select("amount, interest_total, total_due").eq("loan_id", loan3 as string).single();
-  check("Taxa fixa de 10% sobre 5.000 MT gera 500 MT de juros e 5.500 MT no total",
-    Number(deliveryRow3?.amount) === 5000 && Number(deliveryRow3?.interest_total) === 500 && Number(deliveryRow3?.total_due) === 5500);
+  check("10% ao mês sobre 5.000 MT em 6 meses gera 3.000 MT de juros e 8.000 MT no total",
+    Number(deliveryRow3?.amount) === 5000 && Number(deliveryRow3?.interest_total) === 3000 && Number(deliveryRow3?.total_due) === 8000);
   const { data: plan3 } = await cl.tesA.from("loan_installments").select("installment_number, due_date, principal_amount, interest_amount, total_amount").eq("loan_id", loan3 as string).order("installment_number");
   check("Plano tem 6 prestações mensais e conserva o capital com arredondamento na última",
     plan3?.length === 6 && Math.round(plan3.reduce((s, p) => s + Number(p.principal_amount) * 100, 0)) === 500000 &&
     Number(plan3[0]?.principal_amount) === 833.33 && Number(plan3[5]?.principal_amount) === 833.35 &&
-    Math.round(plan3.reduce((s, p) => s + Number(p.interest_amount) * 100, 0)) === 50000);
+    Math.round(plan3.reduce((s, p) => s + Number(p.interest_amount) * 100, 0)) === 300000);
   check("Vencimentos começam na data escolhida e seguem mensalmente",
     plan3?.[0]?.due_date === "2027-01-01" && plan3?.[5]?.due_date === "2027-06-01");
   const { data: loan3After } = await cl.tesA.from("loans").select("status").eq("id", loan3 as string).single();
@@ -217,17 +216,12 @@ try {
     await vote("dirA", id as string, true); await vote("tesA", id as string, true); await vote("secA", id as string, true);
     return id as string;
   };
-  const loanSimple = await approvedWithMethod("memA1", "simples_mensal");
+  const loanSimple = await approvedWithMethod("memA1", "sobre_saldo");
   const { error: eSimple } = await disburse("tesA", loanSimple);
   const { data: simplePlan } = await cl.tesA.from("loan_installments").select("interest_amount, total_amount").eq("loan_id", loanSimple);
-  check("Juro simples mensal na base: 500 MT por mês e 3.000 MT em 6 meses",
+  check("Mesmo que o grupo escolha outro método, o membro paga 500 MT de juros por mês (3.000 MT em 6 meses)",
     !eSimple && simplePlan?.length === 6 && simplePlan.every((p) => Number(p.interest_amount) === 500) &&
     simplePlan.reduce((s, p) => s + Number(p.interest_amount), 0) === 3000, eSimple?.message);
-  const loanReducing = await approvedWithMethod("memA2", "sobre_saldo");
-  const { error: eReducing } = await disburse("tesA", loanReducing);
-  const { data: reducingPlan } = await cl.tesA.from("loan_installments").select("interest_amount").eq("loan_id", loanReducing).order("installment_number");
-  check("Juro sobre saldo na base diminui com o capital: 500, 416,67 … 83,34 MT",
-    !eReducing && reducingPlan?.map((p) => Number(p.interest_amount)).join(",") === "500,416.67,333.33,250,166.67,83.34", eReducing?.message);
 
   // ---------- Depósito registado pelo Tesoureiro para quem não tem Android ----------
   const { data: targetMember } = await cl.dirA.from("group_members").select("id").eq("user_id", users.memA1).single();
