@@ -111,7 +111,7 @@ export function LoanRepaymentPlan({ loan }: { loan: LoanRow }) {
       <div className="mb-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
         <p>Entregue em <strong className="font-medium text-foreground">{formatDate(d.disbursement_date)}</strong><br />por {d.created_by_name ?? "Tesoureiro"}</p>
         <p>Juros: <strong className="font-medium tabular-nums text-foreground">{formatMZN(d.interest_total)}</strong><br />Total: <strong className="font-medium tabular-nums text-foreground">{formatMZN(d.total_due)}</strong></p>
-        <p>Confirmado em {formatDateTime(d.created_at)}<br />O pagamento das prestações será registado na etapa seguinte.</p>
+        <p>Confirmado em {formatDateTime(d.created_at)}</p>
       </div>
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full min-w-[540px] text-sm">

@@ -27,6 +27,7 @@ import { ROLE_LABEL, sortRoles, type GroupRole } from "@/lib/roles";
 import { errorMessage, formatDateTime } from "@/lib/format";
 import { ReceiptButton } from "@/components/app/FinanceParts";
 import { DisburseLoanDialog, LoanRepaymentPlan } from "@/components/app/LoanDeliveryParts";
+import { LoanPayments } from "@/components/app/LoanPaymentParts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -337,7 +338,12 @@ export function LoanList({
                 </div>
               </div>
 
-              {(mine || myRoles.includes("diretor") || myRoles.includes("tesoureiro")) ? <LoanRepaymentPlan loan={l} /> : null}
+              {(mine || myRoles.includes("diretor") || myRoles.includes("tesoureiro")) ? (
+                <>
+                  <LoanRepaymentPlan loan={l} />
+                  <LoanPayments groupId={groupId} loan={l} isMine={mine} canReview={myRoles.includes("diretor") || myRoles.includes("tesoureiro")} />
+                </>
+              ) : null}
 
               {showVotes ? (
                 <div className="mt-4 border-t pt-3">

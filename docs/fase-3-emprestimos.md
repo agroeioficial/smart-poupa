@@ -40,3 +40,9 @@ etapa seguinte da Fase 3. A aplicação regista operações feitas fora dela; n�
 - Empréstimos a não membros (padrinho) continuam por validar juridicamente.
 - Multas, juros de mora e incumprimento (manual sec. 17).
 - Distribuição dos juros entre membros (manual sec. 8.3).
+
+## Pagamentos e dívida (03/12)
+- O mutuário regista o pagamento como um depósito (valor, data, canal, referência, comprovativo); Tesoureiro ou Diretor aprova ou rejeita com motivo.
+- Cada pagamento aprovado abate primeiro os juros e depois o capital. Depois da última prestação, a cada mês com capital por pagar, a dívida renova com 10% sobre o capital que falta.
+- Primeiro pagamento aprovado → Em pagamento; dívida a zero → Liquidado. Atraso aparece como aviso de prazo terminado.
+- Tabela `loan_payments` (RLS: mutuário, Diretor, Tesoureiro), funções `submit_loan_payment`, `review_loan_payment`, `loan_balance`; testes em `src/test/loan-payments.test.ts`.

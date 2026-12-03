@@ -671,6 +671,92 @@ export type Database = {
           },
         ]
       }
+      loan_payments: {
+        Row: {
+          amount: number
+          channel: Database["public"]["Enums"]["payment_channel"]
+          created_at: string
+          group_id: string
+          id: string
+          loan_id: string
+          member_id: string
+          notes: string | null
+          payment_account_id: string | null
+          payment_date: string
+          receipt_path: string
+          rejection_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          reviewed_by_member: string | null
+          status: string
+          submitted_by: string
+          transaction_ref: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          channel: Database["public"]["Enums"]["payment_channel"]
+          created_at?: string
+          group_id: string
+          id?: string
+          loan_id: string
+          member_id: string
+          notes?: string | null
+          payment_account_id?: string | null
+          payment_date: string
+          receipt_path: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewed_by_member?: string | null
+          status?: string
+          submitted_by: string
+          transaction_ref: string
+        }
+        Update: {
+          amount?: number
+          channel?: Database["public"]["Enums"]["payment_channel"]
+          created_at?: string
+          group_id?: string
+          id?: string
+          loan_id?: string
+          member_id?: string
+          notes?: string | null
+          payment_account_id?: string | null
+          payment_date?: string
+          receipt_path?: string
+          rejection_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewed_by_member?: string | null
+          status?: string
+          submitted_by?: string
+          transaction_ref?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loan_payments_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loan_payments_loan_id_fkey"
+            columns: ["loan_id"]
+            isOneToOne: false
+            referencedRelation: "loans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "loan_payments_payment_account_id_fkey"
+            columns: ["payment_account_id"]
+            isOneToOne: false
+            referencedRelation: "group_payment_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       loan_votes: {
         Row: {
           created_at: string
@@ -1290,6 +1376,15 @@ export type Database = {
         Args: { _email: string; _uid: string }
         Returns: undefined
       }
+      _loan_balance: {
+        Args: { _as_of: string; _loan_id: string }
+        Returns: {
+          interest_due: number
+          last_due: string
+          principal_due: number
+          renewals: number
+        }[]
+      }
       _loan_vote_state: {
         Args: { _loan_id: string }
         Returns: Database["public"]["Enums"]["loan_status"]
@@ -1483,6 +1578,15 @@ export type Database = {
         Returns: boolean
       }
       is_platform_owner: { Args: { _uid: string }; Returns: boolean }
+      loan_balance: {
+        Args: { _loan_id: string }
+        Returns: {
+          interest_due: number
+          last_due: string
+          principal_due: number
+          renewals: number
+        }[]
+      }
       my_savings: {
         Args: { _group_id: string }
         Returns: {
@@ -1520,6 +1624,10 @@ export type Database = {
       review_deposit: {
         Args: { _approve: boolean; _deposit_id: string; _reason?: string }
         Returns: Database["public"]["Enums"]["deposit_status"]
+      }
+      review_loan_payment: {
+        Args: { _approve: boolean; _payment_id: string; _reason?: string }
+        Returns: string
       }
       set_group_loan_settings: {
         Args: {
@@ -1559,6 +1667,19 @@ export type Database = {
           _group_id: string
           _notes?: string
           _payment_account_id: string
+          _receipt_path: string
+          _transaction_ref: string
+        }
+        Returns: string
+      }
+      submit_loan_payment: {
+        Args: {
+          _amount: number
+          _channel: Database["public"]["Enums"]["payment_channel"]
+          _loan_id: string
+          _notes?: string
+          _payment_account_id: string
+          _payment_date: string
           _receipt_path: string
           _transaction_ref: string
         }

@@ -225,3 +225,69 @@ export function loanDeliveryProblem(disbursementDate: string, firstDueDate: stri
   }
   return null;
 }
+
+export const PAYABLE_LOAN_STATUSES: LoanStatus[] = ["desembolsado", "em_pagamento", "em_incumprimento"];
+
+export type LoanStatement = {
+  principalDue: number;
+  interestDue: number;
+  totalDue: number;
+  renewals: number;
+  overdue: boolean;
+  /** Repartição de cada pagamento aprovado, pela ordem em que foi aplicado. */
+  allocations: { id: string; interest: number; principal: number }[];
+};
+
+/**
+ * Dívida de um empréstimo entregue (igual a _loan_balance na base de dados).
+ * Cada pagamento aprovado abate primeiro os juros e depois o capital. Depois da última prestação,
+ * em cada aniversário mensal com capital por pagar, a dívida renova com a taxa do empréstimo
+ * sobre o capital que falta (10% para membros). Pagamentos no próprio dia contam antes da renovação.
+ */
+export function loanStatement(opts: {
+  amount: number;
+  interestTotal: number;
+  rate: number;
+  lastDueDate: string;
+  payments: { id: string; amount: number; paymentDate: string }[];
+  asOf: string;
+}): LoanStatement {
+  let p = Math.round(opts.amount * 100);
+  let i = Math.round(opts.interestTotal * 100);
+  let k = 0;
+  const next = () => monthAnniversary(opts.lastDueDate, k + 1);
+  const renew = (until: string, inclusive: boolean) => {
+    while (p > 0 && (inclusive ? next() <= until : next() < until) && next() <= opts.asOf) {
+      i += Math.round((p * opts.rate) / 100);
+      k++;
+    }
+  };
+  const allocations: LoanStatement["allocations"] = [];
+  const sorted = opts.payments.filter((x) => x.paymentDate <= opts.asOf).sort((a, b) => a.paymentDate.localeCompare(b.paymentDate));
+  for (const pay of sorted) {
+    renew(pay.paymentDate, false);
+    const cents = Math.round(pay.amount * 100);
+    const toInterest = Math.min(cents, i);
+    i -= toInterest;
+    const toPrincipal = Math.min(p, cents - toInterest);
+    p -= toPrincipal;
+    allocations.push({ id: pay.id, interest: toInterest / 100, principal: toPrincipal / 100 });
+  }
+  renew(opts.asOf, true);
+  return {
+    principalDue: p / 100,
+    interestDue: i / 100,
+    totalDue: (p + i) / 100,
+    renewals: k,
+    overdue: p + i > 0 && opts.asOf > opts.lastDueDate,
+    allocations,
+  };
+}
+
+/** O valor a pagar não pode ultrapassar o que falta, descontando pagamentos ainda pendentes. */
+export function loanPaymentProblem(amount: number | null, remaining: number, pending: number) {
+  if (amount === null) return "Indique um valor válido em MZN (até 2 casas decimais).";
+  if (Math.round(amount * 100) > Math.round((remaining - pending) * 100))
+    return "O valor é superior ao que falta pagar (incluindo pagamentos pendentes).";
+  return null;
+}
