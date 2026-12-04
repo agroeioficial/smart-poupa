@@ -55,3 +55,6 @@
 
 ## Próximas fases (não iniciar sem pedido)
 - Fase 4 — Administração · Fase 5 — SaaS AGROEI · Fase 6 — Exportação e PWA (ícones da app instalada já preparados)
+
+## Correção da renovação (04/12)
+- [ ] Aplicar juros sobre toda a dívida restante (capital + juros), na base de dados e na aplicação; testar 1.100 → 1.210 e pagamentos parciais.
