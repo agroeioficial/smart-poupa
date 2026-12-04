@@ -43,6 +43,13 @@ etapa seguinte da Fase 3. A aplicação regista operações feitas fora dela; n�
 
 ## Pagamentos e dívida (03/12)
 - O mutuário regista o pagamento como um depósito (valor, data, canal, referência, comprovativo); Tesoureiro ou Diretor aprova ou rejeita com motivo.
-- Cada pagamento aprovado abate primeiro os juros e depois o capital. Depois da última prestação, a cada mês com capital por pagar, a dívida renova com 10% sobre o capital que falta.
+- Cada pagamento aprovado abate primeiro os juros e depois o capital. Confirmação AGROEI de 04/12: depois da última prestação, a cada mês com dívida por pagar, a renovação aplica a taxa guardada no empréstimo sobre todo o remanescente (capital + juros ainda por pagar); 10% para membros. Ex.: 1.000 MT + 100 MT → 1.100 MT; primeira renovação → 1.210 MT; segunda sem pagamentos → 1.331 MT.
 - Primeiro pagamento aprovado → Em pagamento; dívida a zero → Liquidado. Atraso aparece como aviso de prazo terminado.
 - Tabela `loan_payments` (RLS: mutuário, Diretor, Tesoureiro), funções `submit_loan_payment`, `review_loan_payment`, `loan_balance`; testes em `src/test/loan-payments.test.ts`.
+
+## Correção da renovação (04/12)
+- `_loan_balance` e `loanStatement` renovam sobre capital + juros ainda por pagar, à taxa guardada no pedido; os pagamentos continuam a abater juros primeiro. As tabelas, políticas RLS e permissões não foram alteradas.
+- Ficheiros: migration `20261204045801_6da7b7b5-68b3-42c1-9ced-5a631e2b46a9.sql`, `src/lib/loans.ts`, `src/components/app/LoanPaymentParts.tsx`, `src/test/loan-payments.test.ts`, `scripts/test-rls-fase3.ts`, este relatório, `AGENTS.md` e roadmap.
+- Testes locais: 33/33; base de dados e segurança da Fase 3: 72/72. Confirmado 1.100 → 1.210 → 1.331 MT; pagamento de 50 MT após a primeira renovação deixa 1.160 MT, e a seguinte produz 1.276 MT.
+- Navegador com membro fictício autenticado: computador e telemóvel mostram pagamento aprovado de 50 MT, juros de 276 MT e dívida de 1.276 MT, sem erros de página. Dados fictícios removidos (zero grupos de teste restantes).
+- A verificação automática da migration não introduziu avisos de segurança; existem 46 avisos anteriores, não tratados nesta correção. Empréstimos a não membros, multas e mora continuam fora do âmbito.

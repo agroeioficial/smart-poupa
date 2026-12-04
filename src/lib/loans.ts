@@ -241,8 +241,9 @@ export type LoanStatement = {
 /**
  * Dívida de um empréstimo entregue (igual a _loan_balance na base de dados).
  * Cada pagamento aprovado abate primeiro os juros e depois o capital. Depois da última prestação,
- * em cada aniversário mensal com capital por pagar, a dívida renova com a taxa do empréstimo
- * sobre o capital que falta (10% para membros). Pagamentos no próprio dia contam antes da renovação.
+ * em cada aniversário mensal com dívida por pagar, a dívida renova com a taxa do empréstimo
+ * sobre o total restante (capital + juros por pagar; 10% para membros).
+ * Pagamentos no próprio dia contam antes da renovação.
  */
 export function loanStatement(opts: {
   amount: number;
@@ -257,8 +258,8 @@ export function loanStatement(opts: {
   let k = 0;
   const next = () => monthAnniversary(opts.lastDueDate, k + 1);
   const renew = (until: string, inclusive: boolean) => {
-    while (p > 0 && (inclusive ? next() <= until : next() < until) && next() <= opts.asOf) {
-      i += Math.round((p * opts.rate) / 100);
+    while (p + i > 0 && (inclusive ? next() <= until : next() < until) && next() <= opts.asOf) {
+      i += Math.round(((p + i) * opts.rate) / 100);
       k++;
     }
   };

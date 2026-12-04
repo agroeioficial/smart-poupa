@@ -85,7 +85,7 @@ export function LoanPayments({ groupId, loan, isMine, canReview }: { groupId: st
       {st.overdue ? (
         <p className="mb-3 flex items-start gap-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <span>Prazo terminado em {formatDate(lastDue)} com dívida por pagar. {st.renewals ? `Renovada ${st.renewals} ${st.renewals === 1 ? "vez" : "vezes"} com ${String(loan.interest_rate ?? 10).replace(".", ",")}% sobre o capital que falta.` : `Renova a ${String(loan.interest_rate ?? 10).replace(".", ",")}% sobre o capital que falta a cada mês sem pagamento total.`}</span>
+          <span>Prazo terminado em {formatDate(lastDue)} com dívida por pagar. {st.renewals ? `Renovada ${st.renewals} ${st.renewals === 1 ? "vez" : "vezes"} com ${String(loan.interest_rate ?? 10).replace(".", ",")}% sobre toda a dívida restante, incluindo juros por pagar.` : `Renova a ${String(loan.interest_rate ?? 10).replace(".", ",")}% sobre toda a dívida restante, incluindo juros por pagar, a cada mês sem pagamento total.`}</span>
         </p>
       ) : null}
       <Card className="mb-3 grid grid-cols-3 gap-2 bg-muted/40 p-4 text-center">

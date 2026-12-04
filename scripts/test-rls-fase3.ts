@@ -2,6 +2,7 @@
 // Cria contas e grupos fictícios (@exemplo.test) e apaga-os no fim. Requer SUPABASE_URL,
 // SUPABASE_PUBLISHABLE_KEY e SUPABASE_SERVICE_ROLE_KEY. Executar: bun scripts/test-rls-fase3.ts
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { execFileSync } from "node:child_process";
 const URL = process.env.SUPABASE_URL!, ANON = process.env.SUPABASE_PUBLISHABLE_KEY!, SR = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(URL, SR, opts);
@@ -222,6 +223,53 @@ try {
   check("Mesmo que o grupo escolha outro método, o membro paga 500 MT de juros por mês (3.000 MT em 6 meses)",
     !eSimple && simplePlan?.length === 6 && simplePlan.every((p) => Number(p.interest_amount) === 500) &&
     simplePlan.reduce((s, p) => s + Number(p.interest_amount), 0) === 3000, eSimple?.message);
+
+  // ---------- Renovação sobre capital + juros por pagar (AGROEI 04/12) ----------
+  const borrower = cl["memA1"], treasurer = cl["tesA"];
+  if (!borrower || !treasurer) throw new Error("Contas de teste indisponíveis.");
+  const renewalDeclaration = await upload("memA1", gA), renewalGuarantee = await upload("memA1", gA);
+  const { data: renewalLoan, error: renewalError } = await submit("memA1", {
+    _amount: 1000, _term_months: 1, _purpose: "Teste renovação total AGROEI",
+    _declaration_path: renewalDeclaration, _guarantee_description: "Garantia de teste", _guarantee_path: renewalGuarantee,
+  });
+  if (renewalError || typeof renewalLoan !== "string") throw renewalError ?? new Error("Pedido não criado.");
+  await vote("dirA", renewalLoan, true); await vote("tesA", renewalLoan, true); await vote("secA", renewalLoan, true);
+  const now = new Date();
+  const monthDate = (offset: number, day = 1) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, day)).toISOString().slice(0, 10);
+  const { error: renewalDeliveryError } = await disburse("tesA", renewalLoan, monthDate(-3), monthDate(-2));
+  if (renewalDeliveryError) throw renewalDeliveryError;
+  const { data: debtBefore, error: debtError } = await borrower.rpc("loan_balance", { _loan_id: renewalLoan });
+  const before = debtBefore?.[0];
+  check("Renova 1.100 MT para 1.210 MT e depois 1.331 MT incluindo juros não pagos",
+    !debtError && Number(before?.principal_due) === 1000 && Number(before?.interest_due) === 331 && before?.renewals === 2);
+  const paymentReceipt = await upload("memA1", gA);
+  const { data: renewalPayment, error: paymentError } = await borrower.rpc("submit_loan_payment", {
+    _loan_id: renewalLoan, _amount: 50, _payment_date: monthDate(-1, 15), _channel: "mpesa",
+    _payment_account_id: null, _transaction_ref: "RENOV-" + tag, _receipt_path: paymentReceipt, _notes: "Teste parcial",
+  });
+  if (paymentError || typeof renewalPayment !== "string") throw paymentError ?? new Error("Pagamento não criado.");
+  const { data: debtPending } = await borrower.rpc("loan_balance", { _loan_id: renewalLoan });
+  check("Pagamento pendente não reduz dívida de 1.331 MT", Number(debtPending?.[0]?.interest_due) === 331);
+  const { error: reviewError } = await treasurer.rpc("review_loan_payment", { _payment_id: renewalPayment, _approve: true, _reason: "" });
+  const { data: debtAfter } = await borrower.rpc("loan_balance", { _loan_id: renewalLoan });
+  const after = debtAfter?.[0];
+  check("Pagamento de 50 MT abate juros primeiro; renovação seguinte usa 1.160 MT e totaliza 1.276 MT",
+    !reviewError && Number(after?.principal_due) === 1000 && Number(after?.interest_due) === 276 && after?.renewals === 2);
+  const foreign = cl["dirB"], platform = cl["owner"], secretary = cl["secA"];
+  if (!foreign || !platform || !secretary) throw new Error("Contas de segurança indisponíveis.");
+  check("Outro grupo, AGROEI e Secretário não consultam dívida pela função pública",
+    !!(await foreign.rpc("loan_balance", { _loan_id: renewalLoan })).error &&
+    !!(await platform.rpc("loan_balance", { _loan_id: renewalLoan })).error &&
+    !!(await secretary.rpc("loan_balance", { _loan_id: renewalLoan })).error);
+  check("Membro não chama cálculo interno sem verificação de acesso",
+    !!(await borrower.rpc("_loan_balance", { _loan_id: renewalLoan, _as_of: monthDate(0) })).error);
+  const browserScript = process.env["LOAN_RENEWAL_BROWSER_SCRIPT"];
+  if (browserScript) {
+    execFileSync("python3", [browserScript], { stdio: "inherit", env: {
+      ...process.env, RENEWAL_TEST_EMAIL: mail("memA1"), RENEWAL_TEST_PASSWORD: PW, RENEWAL_TEST_GROUP: gA,
+    } });
+    check("Navegador mostra dívida de 1.276 MT e juros de 276 MT após pagamento aprovado", true);
+  }
 
   // ---------- Depósito registado pelo Tesoureiro para quem não tem Android ----------
   const { data: targetMember } = await cl.dirA.from("group_members").select("id").eq("user_id", users.memA1).single();

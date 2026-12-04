@@ -49,7 +49,7 @@
 - [x] Depósito registado pelo Tesoureiro em nome de membro sem Android ou perfil coletivo, com comprovativo e validação normal (01/12)
 - [x] Testes desta etapa: Fase 3 68/68; Fase 1 91/91; Fase 2 45/45; interface 53/53; fluxos no navegador e limpeza dos dados fictícios
 - [x] Decisões 02/12: membros a 10% ao mês sobre o valor emprestado; sem outro administrador, um membro ativo vota
-- [x] Pagamentos das prestações como depósito (membro + comprovativo, Tesoureiro ou Diretor valida); juros primeiro; renovação mensal a 10% sobre o capital que falta (03/12)
+- [x] Pagamentos das prestações como depósito (membro + comprovativo, Tesoureiro ou Diretor valida); juros primeiro; renovação mensal a 10% sobre o total restante, incluindo juros por pagar (confirmado 04/12)
 - [ ] Multas, juros de mora e pagamento registado pelo Tesoureiro por membro sem Android: a pedido da AGROEI
 - [ ] Empréstimos a não membros: aguarda validação jurídica da AGROEI
 
@@ -57,4 +57,5 @@
 - Fase 4 — Administração · Fase 5 — SaaS AGROEI · Fase 6 — Exportação e PWA (ícones da app instalada já preparados)
 
 ## Correção da renovação (04/12)
-- [ ] Aplicar juros sobre toda a dívida restante (capital + juros), na base de dados e na aplicação; testar 1.100 → 1.210 e pagamentos parciais.
+- [x] Aplicar juros sobre toda a dívida restante (capital + juros), na base de dados e na aplicação; testar 1.100 → 1.210 e pagamentos parciais.
+- [x] Validação: 33 testes locais, 72 testes na base de dados; leitura no navegador em computador e telemóvel; grupos fictícios removidos.
