@@ -48,6 +48,19 @@ function SettingsPage() {
   const [directory, setDirectory] = useState(group?.member_directory_visible ?? false);
   const loanSettings = useQuery(loanSettingsQuery(groupId));
 
+  const saveCycle = useMutation({
+    mutationFn: async (endDate: string) => {
+      const { error } = await supabase.rpc("set_group_savings_cycle_end", { _group_id: groupId, _end_date: endDate });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Fim do ciclo da poupança guardado.");
+      queryClient.invalidateQueries({ queryKey: ["group", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["audit", groupId] });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
   const save = useMutation({
     mutationFn: async (v: z.infer<typeof schema>) => {
       const { error } = await supabase.rpc("update_group_settings", {
@@ -125,6 +138,26 @@ function SettingsPage() {
             {save.isPending ? "A guardar…" : "Guardar definições"}
           </Button>
         </div>
+      </form>
+      <form
+        className="mt-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const value = String(new FormData(e.currentTarget).get("cycle_end") ?? "");
+          if (value) saveCycle.mutate(value);
+        }}
+      >
+        <Card className="p-5 sm:p-6">
+          <h2 className="font-semibold">Ciclo anual da poupança</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Cada ciclo começa a 1 de janeiro. A data final vale para todos os membros, incluindo quem entrar a meio do ano.</p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="s-cycle">Data final do ciclo</Label>
+              <Input id="s-cycle" name="cycle_end" type="date" min={new Date().toISOString().slice(0, 10)} defaultValue={group.savings_cycle_end_date} required />
+            </div>
+            <Button type="submit" variant="outline" disabled={saveCycle.isPending}>{saveCycle.isPending ? "A guardar…" : "Guardar ciclo"}</Button>
+          </div>
+        </Card>
       </form>
       <div className="mt-8">
         {loanSettings.data ? <LoanSettingsForm key={JSON.stringify(loanSettings.data)} groupId={groupId} settings={loanSettings.data} /> : <Skeleton className="h-64 rounded-xl" />}

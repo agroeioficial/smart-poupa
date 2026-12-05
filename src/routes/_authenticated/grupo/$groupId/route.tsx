@@ -1,7 +1,10 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronLeft, ShieldAlert } from "lucide-react";
 import { groupQuery, myMembershipsQuery } from "@/lib/queries";
+import { myOnboardingQuery } from "@/lib/governance-queries";
+import { FirstAccessGate } from "@/components/app/FirstAccessGate";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useGroupAccess } from "@/lib/use-group-access";
 import { canEditSettings } from "@/lib/roles";
 import { canManageFinance } from "@/lib/finance";
@@ -27,6 +30,10 @@ function GroupLayout() {
   const { membership, roles } = useGroupAccess(user.id, groupId);
   const { data: memberships } = useSuspenseQuery(myMembershipsQuery(user.id));
   const myGroups = showMyGroups(memberships, false);
+  const onboarding = useQuery(myOnboardingQuery(groupId));
+
+  if (onboarding.isPending) return <main className="mx-auto max-w-2xl px-4 py-12"><Skeleton className="h-80 rounded-xl" /></main>;
+  if (onboarding.data && !onboarding.data.completed_at) return <FirstAccessGate data={onboarding.data} />;
 
   const waiting = memberships.find((m) => m.group_id === groupId && m.status === "pendente_aprovacao");
   if (!membership && waiting) {
@@ -56,6 +63,7 @@ function GroupLayout() {
     { to: "/grupo/$groupId/depositos" as const, label: "Depósitos", exact: false, show: canManageFinance(roles) },
     { to: "/grupo/$groupId/emprestimos" as const, label: "Empréstimos", exact: false, show: true },
     { to: "/grupo/$groupId/membros" as const, label: "Membros", exact: false, show: true },
+    { to: "/grupo/$groupId/termos" as const, label: "Termos", exact: false, show: true },
     { to: "/grupo/$groupId/direcao" as const, label: "Direção", exact: false, show: true },
     { to: "/grupo/$groupId/atividade" as const, label: "Atividade", exact: false, show: canEditSettings(roles) },
     { to: "/grupo/$groupId/definicoes" as const, label: "Definições", exact: false, show: canEditSettings(roles) },

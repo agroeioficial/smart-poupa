@@ -54,10 +54,19 @@ try {
     if (error) throw error;
   }
   for (const n of ["tesA", "secA", "memA1", "memA2"]) await accept(n);
+  // Preparação fictícia apenas para os testes financeiros; o fluxo real de admissão é testado na Fase 1.
+  await admin.from("member_onboarding").delete().eq("group_id", gA);
+  await admin.from("member_status_requests").update({ status: "aprovado" }).eq("group_id", gA).eq("kind", "admissao");
+  await admin.from("group_members").update({ status: "ativo" }).eq("group_id", gA).neq("status", "excluido");
   const mid = async (n: string) => (await admin.from("group_members").select("id").eq("user_id", users[n]).eq("group_id", gA).single()).data!.id as string;
+  for (const [n, roles] of [["tesA", ["tesoureiro", "membro"]], ["secA", ["secretario"]], ["memA1", ["membro"]], ["memA2", ["membro"]]] as const) {
+    const fixtureMember = await mid(n);
+    for (const role of roles) await admin.from("group_member_roles").insert({ group_id: gA, member_id: fixtureMember, role } as any);
+  }
   const memA1Id = await mid("memA1"), memA2Id = await mid("memA2");
-  const { data: profId } = await cl.secA.rpc("create_collective_profile", { _group_id: gA, _name: "Família Teste", _relation_type: "familia" });
-  for (const id of [memA1Id, memA2Id]) await cl.secA.rpc("set_member_collective_profile", { _member_id: id, _profile_id: profId as string });
+  const { data: collectiveFixture } = await admin.from("collective_profiles").insert({ group_id: gA, name: "Família Teste", relation_type: "familia", created_by: users.secA }).select("id").single();
+  const profId = collectiveFixture!.id;
+  await admin.from("group_members").update({ collective_profile_id: profId }).in("id", [memA1Id, memA2Id]);
 
   // Contas / carteiras do grupo
   const { data: accId, error: eAcc } = await cl.tesA.rpc("create_payment_account", { _group_id: gA, _channel: "mpesa", _institution: "", _account_number: "841234567", _holder_name: "Grupo Teste" });
@@ -188,7 +197,7 @@ finally {
   if (uploaded.length) await admin.storage.from("comprovativos").remove(uploaded);
   for (const g of groupIds) await admin.rpc("purge_test_group_finance", { _group_id: g });
   if (groupIds.length) {
-    for (const t of ["audit_log", "admin_role_history", "group_events", "member_beneficiary_history", "member_beneficiaries", "member_status_request_votes", "member_status_requests", "group_member_roles", "member_private_data", "group_members", "collective_profiles"]) await admin.from(t).delete().in("group_id", groupIds);
+    for (const t of ["audit_log", "admin_role_history", "group_events", "collective_profile_request_votes", "collective_profile_request_members", "collective_profile_requests", "group_terms_responses", "member_onboarding", "member_cycle_votes", "group_term_suggestions", "group_terms_versions", "member_beneficiary_history", "member_beneficiaries", "member_status_request_votes", "member_status_requests", "group_member_roles", "member_private_data", "group_members", "collective_profiles"]) await admin.from(t).delete().in("group_id", groupIds);
     await admin.from("groups").delete().in("id", groupIds);
   }
   for (const id of Object.values(users)) await admin.auth.admin.deleteUser(id);

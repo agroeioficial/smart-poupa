@@ -123,17 +123,9 @@ export const groupStatsQuery = (groupId: string) =>
   queryOptions({
     queryKey: ["group-stats", groupId],
     queryFn: async () => {
-      const count = async (status: MemberStatus) => {
-        const { count, error } = await supabase
-          .from("group_members")
-          .select("id", { count: "exact", head: true })
-          .eq("group_id", groupId)
-          .eq("status", status);
-        if (error) throw error;
-        return count ?? 0;
-      };
-      const [ativo, convidado, suspenso] = await Promise.all([count("ativo"), count("convidado"), count("suspenso")]);
-      return { ativo, convidado, suspenso };
+      const { data, error } = await supabase.rpc("group_member_stats", { _group_id: groupId }).maybeSingle();
+      if (error) throw error;
+      return { ativo: data?.ativo ?? 0, convidado: data?.convidado ?? 0, suspenso: data?.suspenso ?? 0 };
     },
   });
 

@@ -25,6 +25,7 @@ import { Route as AuthenticatedGrupoGroupIdDirecaoRouteImport } from './routes/_
 import { Route as AuthenticatedGrupoGroupIdEmprestimosRouteImport } from './routes/_authenticated/grupo/$groupId/emprestimos'
 import { Route as AuthenticatedGrupoGroupIdMembrosRouteImport } from './routes/_authenticated/grupo/$groupId/membros'
 import { Route as AuthenticatedGrupoGroupIdPoupancaRouteImport } from './routes/_authenticated/grupo/$groupId/poupanca'
+import { Route as AuthenticatedGrupoGroupIdTermosRouteImport } from './routes/_authenticated/grupo/$groupId/termos'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -114,6 +115,12 @@ const AuthenticatedGrupoGroupIdPoupancaRoute =
     path: '/poupanca',
     getParentRoute: () => AuthenticatedGrupoGroupIdRouteRoute,
   } as any)
+const AuthenticatedGrupoGroupIdTermosRoute =
+  AuthenticatedGrupoGroupIdTermosRouteImport.update({
+    id: '/termos',
+    path: '/termos',
+    getParentRoute: () => AuthenticatedGrupoGroupIdRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByFullPath {
   '/grupo/$groupId/emprestimos': typeof AuthenticatedGrupoGroupIdEmprestimosRoute
   '/grupo/$groupId/membros': typeof AuthenticatedGrupoGroupIdMembrosRoute
   '/grupo/$groupId/poupanca': typeof AuthenticatedGrupoGroupIdPoupancaRoute
+  '/grupo/$groupId/termos': typeof AuthenticatedGrupoGroupIdTermosRoute
   '/grupo/$groupId/': typeof AuthenticatedGrupoGroupIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -146,6 +154,7 @@ export interface FileRoutesByTo {
   '/grupo/$groupId/emprestimos': typeof AuthenticatedGrupoGroupIdEmprestimosRoute
   '/grupo/$groupId/membros': typeof AuthenticatedGrupoGroupIdMembrosRoute
   '/grupo/$groupId/poupanca': typeof AuthenticatedGrupoGroupIdPoupancaRoute
+  '/grupo/$groupId/termos': typeof AuthenticatedGrupoGroupIdTermosRoute
   '/grupo/$groupId': typeof AuthenticatedGrupoGroupIdIndexRoute
 }
 export interface FileRoutesById {
@@ -165,6 +174,7 @@ export interface FileRoutesById {
   '/_authenticated/grupo/$groupId/emprestimos': typeof AuthenticatedGrupoGroupIdEmprestimosRoute
   '/_authenticated/grupo/$groupId/membros': typeof AuthenticatedGrupoGroupIdMembrosRoute
   '/_authenticated/grupo/$groupId/poupanca': typeof AuthenticatedGrupoGroupIdPoupancaRoute
+  '/_authenticated/grupo/$groupId/termos': typeof AuthenticatedGrupoGroupIdTermosRoute
   '/_authenticated/grupo/$groupId/': typeof AuthenticatedGrupoGroupIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -184,6 +194,7 @@ export interface FileRouteTypes {
     | '/grupo/$groupId/emprestimos'
     | '/grupo/$groupId/membros'
     | '/grupo/$groupId/poupanca'
+    | '/grupo/$groupId/termos'
     | '/grupo/$groupId/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -200,6 +211,7 @@ export interface FileRouteTypes {
     | '/grupo/$groupId/emprestimos'
     | '/grupo/$groupId/membros'
     | '/grupo/$groupId/poupanca'
+    | '/grupo/$groupId/termos'
     | '/grupo/$groupId'
   id:
     | '__root__'
@@ -218,6 +230,7 @@ export interface FileRouteTypes {
     | '/_authenticated/grupo/$groupId/emprestimos'
     | '/_authenticated/grupo/$groupId/membros'
     | '/_authenticated/grupo/$groupId/poupanca'
+    | '/_authenticated/grupo/$groupId/termos'
     | '/_authenticated/grupo/$groupId/'
   fileRoutesById: FileRoutesById
 }
@@ -343,6 +356,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedGrupoGroupIdPoupancaRouteImport
       parentRoute: typeof AuthenticatedGrupoGroupIdRouteRoute
     }
+    '/_authenticated/grupo/$groupId/termos': {
+      id: '/_authenticated/grupo/$groupId/termos'
+      path: '/termos'
+      fullPath: '/grupo/$groupId/termos'
+      preLoaderRoute: typeof AuthenticatedGrupoGroupIdTermosRouteImport
+      parentRoute: typeof AuthenticatedGrupoGroupIdRouteRoute
+    }
   }
 }
 
@@ -354,6 +374,7 @@ interface AuthenticatedGrupoGroupIdRouteRouteChildren {
   AuthenticatedGrupoGroupIdEmprestimosRoute: typeof AuthenticatedGrupoGroupIdEmprestimosRoute
   AuthenticatedGrupoGroupIdMembrosRoute: typeof AuthenticatedGrupoGroupIdMembrosRoute
   AuthenticatedGrupoGroupIdPoupancaRoute: typeof AuthenticatedGrupoGroupIdPoupancaRoute
+  AuthenticatedGrupoGroupIdTermosRoute: typeof AuthenticatedGrupoGroupIdTermosRoute
   AuthenticatedGrupoGroupIdIndexRoute: typeof AuthenticatedGrupoGroupIdIndexRoute
 }
 
@@ -373,6 +394,7 @@ const AuthenticatedGrupoGroupIdRouteRouteChildren: AuthenticatedGrupoGroupIdRout
       AuthenticatedGrupoGroupIdMembrosRoute,
     AuthenticatedGrupoGroupIdPoupancaRoute:
       AuthenticatedGrupoGroupIdPoupancaRoute,
+    AuthenticatedGrupoGroupIdTermosRoute: AuthenticatedGrupoGroupIdTermosRoute,
     AuthenticatedGrupoGroupIdIndexRoute: AuthenticatedGrupoGroupIdIndexRoute,
   }
 

@@ -45,7 +45,7 @@ const reasonSchema = z.string().trim().min(3, "Indique o motivo (pelo menos 3 ca
 export function useInvalidateMembers(groupId: string) {
   const qc = useQueryClient();
   return () => {
-    for (const key of ["members", "members-private", "group-stats", "audit", "board", "board-requests", "admin-history", "collective-profiles", "collective-members", "group-events"]) {
+    for (const key of ["members", "members-private", "group-stats", "audit", "board", "board-requests", "admin-history", "collective-profiles", "collective-members", "collective-requests", "collective-eligible", "group-events"]) {
       qc.invalidateQueries({ queryKey: [key, groupId] });
     }
     qc.invalidateQueries({ queryKey: ["memberships"] });

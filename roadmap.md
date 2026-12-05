@@ -54,10 +54,10 @@
 - [ ] Empréstimos a não membros: aguarda validação jurídica da AGROEI
 
 ## Pendentes da Fase 1 (05/12)
-- [ ] Perfil coletivo: aprovação de todos os integrantes antes da aprovação final pela regra normal da direção; perfil só é criado depois das duas etapas
-- [ ] Primeiro acesso: preferência de notificações, dois votos por ciclo da poupança (1 de janeiro até à data final do grupo) e aceitação obrigatória dos termos antes de entrar/contar como membro
-- [ ] Aba "Termos do grupo": leitura por todos; revisões pela direção; concordância/discordância fundamentada sem bloquear acesso, feedback só para administradores e sugestões de regras
-- [ ] Testes de segurança e interface dos três fluxos
+- [x] Perfil coletivo: aprovação de todos os integrantes antes da aprovação final pela regra normal da direção; perfil só é criado depois das duas etapas
+- [x] Primeiro acesso: preferência de notificações, dois votos por ciclo da poupança (1 de janeiro até à data final do grupo) e aceitação obrigatória dos termos antes de entrar/contar como membro
+- [x] Aba "Termos do grupo": leitura por todos; revisões pela direção; concordância/discordância fundamentada sem bloquear acesso, feedback só para administradores e sugestões de regras
+- [x] Testes reais: Fase 1 113/113; Fase 2 45/45; Fase 3 71/71; dados fictícios removidos. Teste visual no navegador não realizado por falta de créditos.
 - [ ] Não fazer agora: SMTP, URL /convite, desativar cadastro público, texto-base dos termos/resumo das regras e avisos antigos de segurança
 
 ## Próximas fases (não iniciar sem pedido)

@@ -25,8 +25,8 @@ describe("Menu Os meus grupos", () => {
     expect(showMyGroups([m("a", "ativo"), m("b", "ativo")], false)).toBe(true);
     expect(singleGroupId([m("a", "ativo"), m("b", "ativo")])).toBeNull();
   });
-  it("quem aguarda aprovação não entra direto no grupo", () => {
-    expect(singleGroupId([m("a", "pendente_aprovacao")])).toBeNull();
+  it("um único grupo pendente abre o primeiro acesso ou o ecrã de espera", () => {
+    expect(singleGroupId([m("a", "pendente_aprovacao")])).toBe("a");
   });
   it("grupo de onde foi excluído não conta", () => {
     expect(showMyGroups([m("a", "ativo"), m("b", "excluido")], false)).toBe(false);

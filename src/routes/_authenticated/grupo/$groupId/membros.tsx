@@ -24,7 +24,7 @@ import {
   useSendInvite,
   type StatusTarget,
 } from "@/components/app/MemberDialogs";
-import { AssignCollectiveDialog, CollectiveProfilesSection } from "@/components/app/GovernanceParts";
+import { CollectiveProfilesSection } from "@/components/app/GovernanceParts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -59,7 +59,7 @@ function MembersPage() {
   const { groupId } = Route.useParams();
   const { user } = Route.useRouteContext();
   const { data: group } = useSuspenseQuery(groupQuery(groupId));
-  const { roles } = useGroupAccess(user.id, groupId);
+  const { membership, roles } = useGroupAccess(user.id, groupId);
   const admin = isAdmin(roles);
   const manage = canManageMembers(roles);
 
@@ -71,7 +71,6 @@ function MembersPage() {
   const [editing, setEditing] = useState<MemberRow | null>(null);
   const [rolesFor, setRolesFor] = useState<MemberRow | null>(null);
   const [statusTarget, setStatusTarget] = useState<StatusTarget | null>(null);
-  const [collectiveFor, setCollectiveFor] = useState<MemberRow | null>(null);
   const profiles = useQuery(collectiveProfilesQuery(groupId));
   const profileName = (id: string | null) => (id ? profiles.data?.find((p) => p.id === id)?.name : undefined);
   const resend = useSendInvite(groupId);
@@ -136,7 +135,7 @@ function MembersPage() {
         </Card>
       ) : null}
 
-      <CollectiveProfilesSection groupId={groupId} manage={manage} />
+      <CollectiveProfilesSection groupId={groupId} manage={manage} admin={admin} memberId={membership?.id ?? ""} />
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
@@ -251,9 +250,6 @@ function MembersPage() {
                             Reenviar convite
                           </DropdownMenuItem>
                         ) : null}
-                        {manage && m.status !== "excluido" ? (
-                          <DropdownMenuItem onSelect={() => setCollectiveFor(m)}>Perfil coletivo</DropdownMenuItem>
-                        ) : null}
                         {proposeRoles ? (
                           <DropdownMenuItem onSelect={() => setRolesFor(m)}>Propor cargos</DropdownMenuItem>
                         ) : null}
@@ -302,7 +298,6 @@ function MembersPage() {
           <EditMemberDialog groupId={groupId} member={editing} readOnly={!manage} onClose={() => setEditing(null)} />
           <ProposeRolesDialog groupId={groupId} member={rolesFor} onClose={() => setRolesFor(null)} />
           <StatusRequestDialog groupId={groupId} target={statusTarget} onClose={() => setStatusTarget(null)} />
-          <AssignCollectiveDialog groupId={groupId} member={collectiveFor} onClose={() => setCollectiveFor(null)} />
         </>
       ) : null}
     </div>

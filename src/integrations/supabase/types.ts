@@ -1802,10 +1802,6 @@ export type Database = {
         }
         Returns: undefined
       }
-      _collective_request_participant: {
-        Args: { _request_id: string; _uid: string }
-        Returns: boolean
-      }
       _confirmed_user_id: { Args: { _email: string }; Returns: string }
       _in_collective: {
         Args: { _profile: string; _uid: string }

@@ -52,3 +52,24 @@ Data: 18/11/2026 · Referência: Manual Mestre v1.0, secções 15 e 18.2
 - Configurar um servidor de email próprio (SMTP) — o envio incluído no Supabase é muito limitado (poucos emails por hora).
 - Autorizar os endereços da aplicação para convites (`/convite`) e desativar o registo público de contas.
 - Substituição de administradores ausentes (secção 17) — regras de prazo ainda por definir.
+
+## Pendentes concluídos em 05/12/2026
+- Perfil coletivo por proposta: todos os integrantes aprovam primeiro; depois a direção decide pela regra normal. O perfil e a associação dos membros só existem no fim.
+- Primeiro acesso: preferência de notificações, dois votos (empréstimo acima da poupança e empréstimos a não membros) e aceitação dos termos. Sem concluir, o novo membro fica pendente, sem dados do grupo e fora da contagem.
+- Votos ligados ao ciclo da poupança: começa a 1 de janeiro e termina na data anual definida pelo Diretor; não podem mudar no mesmo ciclo. Ficam apenas registados para a Fase 4.
+- Nova aba "Termos": versões, revisões pela direção, aviso interno, concordância ou discordância com motivo, decisão de manter/ajustar/retirar e sugestões de membros. Discordar não bloqueia o acesso; motivos são visíveis só à direção.
+- Não foi escrito texto-base dos termos. A direção publica a versão inicial.
+
+### Tabelas e acesso adicionados
+- `member_onboarding`, `member_cycle_votes`: cada pessoa lê apenas os próprios registos.
+- `group_terms_versions`: leitura pelos membros ativos do grupo.
+- `group_terms_responses`: o próprio e a direção; feedback de discordância não é visível aos outros membros.
+- `group_term_suggestions`: o autor e a direção.
+- `collective_profile_requests`, `collective_profile_request_members`, `collective_profile_request_votes`: direção e integrantes propostos do próprio grupo.
+- Nenhuma destas tabelas aceita escrita direta; RPCs seguras verificam membro, papel, grupo e auditoria.
+
+### Verificação desta etapa
+- Fase 1 contra a base real: 113/113; Fase 2: 45/45; Fase 3: 71/71. Grupos e contas fictícias removidos.
+- Testes locais das regras de ordem do primeiro acesso, ciclo, perfil coletivo e navegação.
+- O teste visual no navegador ficou por realizar por falta de créditos.
+- Permanecem fora deste trabalho, por indicação da AGROEI: SMTP, URL `/convite`, desativação do cadastro público, texto-base dos termos e avisos antigos de segurança.

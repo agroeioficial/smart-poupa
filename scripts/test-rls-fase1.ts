@@ -42,6 +42,8 @@ try {
   await dirA.rpc("accept_invitation", { _member_id: invA![0].id });
   const { data: invB } = await dirB.from("group_members").select("id").eq("user_id", users.dirB);
   await dirB.rpc("accept_invitation", { _member_id: invB![0].id });
+  const { data: initialTerms, error: eInitialTerms } = await dirA.rpc("publish_group_terms", { _group_id: gA, _content: "Termos fictícios do grupo de teste, usados apenas para validar o primeiro acesso." });
+  check("Direção publica a versão inicial dos termos sem texto-base automático", !eInitialTerms && !!initialTerms, eInitialTerms?.message);
 
   const add = (c: SupabaseClient, n: string, roles: string[], g = gA) => c.rpc("add_group_member", { _group_id: g, _full_name: "Pessoa " + n, _email: mail(n), _phone: "84" + Math.floor(Math.random() * 1e7), _profession: "Agricultor", _roles: roles as any, _id_document_type: "BI", _id_document_number: "TESTE-" + n, _birth_date: "1990-01-01", _address: "Rua de teste" });
   for (const [n, r] of [["memA1", ["membro"]], ["memA2", ["membro"]], ["tesA", ["tesoureiro", "membro"]], ["secA", ["secretario"]]] as const) {
@@ -50,11 +52,19 @@ try {
   const { error: eDup } = await add(dirA, "memA1", ["membro"]);
   check("Email duplicado no mesmo grupo é recusado", !!eDup, eDup?.message);
   const cl: Record<string, SupabaseClient> = {};
+  const finishOnboarding = async (c: SupabaseClient, memberId: string) => {
+    const notice = await c.rpc("set_my_notification_preference", { _group_id: gA, _choice: "nao_permitidas" });
+    const votes = await c.rpc("submit_my_cycle_votes", { _group_id: gA, _above_savings: true, _non_members: false });
+    const { data: ob } = await c.rpc("my_onboarding", { _group_id: gA }).maybeSingle();
+    const accepted = ob?.terms_version_id ? await c.rpc("accept_initial_terms", { _group_id: gA, _version_id: ob.terms_version_id }) : { error: new Error("sem termos") };
+    return !notice.error && !votes.error && !accepted.error;
+  };
   for (const n of ["memA1", "memA2", "tesA", "secA"]) {
     cl[n] = await login(n);
     const { data } = await cl[n].from("group_members").select("id").eq("user_id", users[n]);
     const { error } = await cl[n].rpc("accept_invitation", { _member_id: data![0].id });
     check(`${n} aceita convite`, !error, error?.message);
+    check(`${n} conclui notificações, votos do ciclo e termos`, await finishOnboarding(cl[n], data![0].id));
   }
 
   // Isolamento entre grupos
@@ -148,7 +158,14 @@ try {
   check("Com 2 de 3 aprovações a admissão continua pendente", a1 === "pendente" && nmMid?.status === "pendente_aprovacao", `${a1}/${nmMid?.status}`);
   const { data: a2 } = await cl.tesA.rpc("vote_member_status_request", { _request_id: admReq!.id, _approve: true, _reason: "" });
   const { data: nmEnd } = await dirA.from("group_members").select("status").eq("id", nmRow!.id).single();
-  check("Com todos os administradores o membro fica ativo", a2 === "aprovado" && nmEnd?.status === "ativo", `${a2}/${nmEnd?.status}`);
+  check("Admissão aprovada continua pendente até aceitar os termos", a2 === "aprovado" && nmEnd?.status === "pendente_aprovacao", `${a2}/${nmEnd?.status}`);
+  const { data: nmOnboarding } = await cl.novoMem.rpc("my_onboarding", { _group_id: gA }).maybeSingle();
+  check("Pendente vê apenas o seu fluxo de primeiro acesso", nmOnboarding?.group_id === gA && nmOnboarding?.completed_at === null);
+  check("Novo membro conclui o primeiro acesso depois da admissão", await finishOnboarding(cl.novoMem, nmRow!.id));
+  const { data: nmActive } = await dirA.from("group_members").select("status").eq("id", nmRow!.id).single();
+  check("Depois dos termos, a admissão aprovada ativa e conta o membro", nmActive?.status === "ativo");
+  const { error: eVoteTwice } = await cl.novoMem.rpc("submit_my_cycle_votes", { _group_id: gA, _above_savings: false, _non_members: true });
+  check("Os dois votos não podem mudar no mesmo ciclo da poupança", !!eVoteTwice, eVoteTwice?.message);
   const { data: evMem } = await cl.memA1.from("group_events").select("kind,member_name").eq("group_id", gA as string);
   const { data: evB } = await dirB.from("group_events").select("id").eq("group_id", gA as string);
   check("Os membros do grupo são avisados da entrada; outro grupo não", (evMem ?? []).some((e) => e.kind === "membro_admitido" && e.member_name === "Pessoa novoMem") && (evB?.length ?? 0) === 0);
@@ -180,24 +197,57 @@ try {
   const { error: eBenDoc } = await cl.memA1.rpc("set_my_beneficiary", { _member_id: memA1Id, _full_name: "Herdeira", _relationship: "Filha", _phone: "1", _document_type: "nuit", _document_number: "1" });
   check("Só aceita BI, Cédula, Cartão de Eleitor, Carta de condução ou Passaporte", !!eBenDoc, eBenDoc?.message);
 
-  // Perfis coletivos (uma cota)
-  const { data: profId, error: eProf } = await cl.secA.rpc("create_collective_profile", { _group_id: gA, _name: "Família Teste", _relation_type: "familia" });
-  check("Secretário cria perfil coletivo", !eProf && !!profId, eProf?.message);
-  const { error: eProfMem } = await cl.memA1.rpc("create_collective_profile", { _group_id: gA, _name: "Amigos X", _relation_type: "amigos" });
-  check("Membro não cria perfil coletivo", !!eProfMem, eProfMem?.message);
+  // Termos: revisão, desacordo sem bloqueio, feedback reservado e sugestão
+  const { data: termsV2 } = await dirA.rpc("publish_group_terms", { _group_id: gA, _content: "Segunda versão fictícia dos termos para testar a revisão pela direção." });
+  const { data: eventTerms } = await cl.memA1.from("group_events").select("kind").eq("group_id", gA);
+  check("Revisão dos termos avisa os membros dentro do grupo", (eventTerms ?? []).some((e) => e.kind === "termos_revisados"));
+  const { error: eNoReasonTerms } = await cl.memA1.rpc("respond_group_terms", { _version_id: termsV2 as string, _agree: false, _reason: "" });
+  check("Discordar da revisão exige um motivo", !!eNoReasonTerms);
+  const { error: eDisagree } = await cl.memA1.rpc("respond_group_terms", { _version_id: termsV2 as string, _agree: false, _reason: "Não concordo com esta condição de teste" });
+  const { data: stillAccess } = await cl.memA1.from("group_members").select("id").eq("id", memA1Id);
+  check("Quem não concorda mantém o acesso ao grupo", !eDisagree && stillAccess?.length === 1, eDisagree?.message);
+  const { data: feedbackAdmin } = await dirA.from("group_terms_responses").select("reason").eq("terms_version_id", termsV2 as string);
+  const { data: feedbackOther } = await cl.memA2.from("group_terms_responses").select("id").eq("terms_version_id", termsV2 as string);
+  const { data: feedbackB } = await dirB.from("group_terms_responses").select("id").eq("group_id", gA);
+  check("Motivo do desacordo é visível só à direção do grupo", feedbackAdmin?.length === 1 && (feedbackOther?.length ?? 0) === 0 && (feedbackB?.length ?? 0) === 0);
+  const { error: eSuggestion } = await cl.memA1.rpc("suggest_group_terms", { _group_id: gA, _suggestion: "Sugestão fictícia para melhorar uma regra do grupo." });
+  check("Qualquer membro pode sugerir regras ou condições", !eSuggestion, eSuggestion?.message);
+  const { error: eWithdraw } = await dirA.rpc("review_group_terms", { _version_id: termsV2 as string, _decision: "retirar" });
+  const { data: restored } = await dirA.from("group_terms_versions").select("id").eq("group_id", gA).eq("status", "vigente");
+  check("Direção pode retirar a revisão e repor a versão anterior", !eWithdraw && restored?.length === 1 && restored[0].id === initialTerms, eWithdraw?.message);
+
+  // Perfis coletivos: todos os integrantes, depois a regra normal da direção
   const { data: memA2r } = await dirA.from("group_members").select("id").eq("user_id", users.memA2).single();
-  await cl.secA.rpc("set_member_collective_profile", { _member_id: memA1Id, _profile_id: profId as string });
-  const { error: eAssign } = await cl.secA.rpc("set_member_collective_profile", { _member_id: memA2r!.id, _profile_id: profId as string });
+  const { data: collectiveReq, error: eProf } = await cl.secA.rpc("propose_collective_profile", { _group_id: gA, _name: "Família Teste", _relation_type: "familia", _member_ids: [memA1Id, memA2r!.id] });
+  check("Secretário propõe perfil sem o criar imediatamente", !eProf && !!collectiveReq, eProf?.message);
+  const { data: profilesEarly } = await dirA.from("collective_profiles").select("id").eq("group_id", gA);
+  check("Nenhum perfil existe antes das aprovações", (profilesEarly?.length ?? 0) === 0);
+  const { error: eProfMem } = await cl.memA1.rpc("propose_collective_profile", { _group_id: gA, _name: "Amigos X", _relation_type: "amigos", _member_ids: [memA1Id, memA2r!.id] });
+  check("Membro comum não propõe perfil coletivo", !!eProfMem, eProfMem?.message);
+  const { error: eOldCreate } = await cl.secA.rpc("create_collective_profile", { _group_id: gA, _name: "Atalho", _relation_type: "familia" });
+  check("Criação direta sem aprovações fica bloqueada", !!eOldCreate);
+  const { data: ci1 } = await cl.memA1.rpc("vote_collective_profile_request", { _request_id: collectiveReq as string, _approve: true, _reason: "" });
+  check("Um integrante ainda não faz a proposta seguir", ci1 === "pendente_integrantes", String(ci1));
+  const { error: eEarlyAdmin } = await dirA.rpc("vote_collective_profile_request", { _request_id: collectiveReq as string, _approve: true, _reason: "" });
+  check("Direção não antecipa a aprovação dos integrantes", !!eEarlyAdmin);
+  const { data: ci2 } = await cl.memA2.rpc("vote_collective_profile_request", { _request_id: collectiveReq as string, _approve: true, _reason: "" });
+  check("Depois de todos os integrantes, segue para a direção", ci2 === "pendente_direcao", String(ci2));
+  const { data: cd1 } = await dirA.rpc("vote_collective_profile_request", { _request_id: collectiveReq as string, _approve: true, _reason: "" });
+  check("Com três administradores, proponente e Diretor ainda não bastam", cd1 === "pendente_direcao", String(cd1));
+  const { data: cd2 } = await cl.tesA.rpc("vote_collective_profile_request", { _request_id: collectiveReq as string, _approve: true, _reason: "" });
+  const { data: reqDone } = await dirA.from("collective_profile_requests").select("profile_id,status").eq("id", collectiveReq as string).single();
+  const profId = reqDone?.profile_id;
+  check("Os três cargos principais criam o perfil e a cota única", cd2 === "aprovado" && reqDone?.status === "aprovado" && !!profId, String(cd2));
   const { data: sumMem } = await cl.memA1.rpc("group_collective_profiles", { _group_id: gA as string });
-  check("Membros veem o perfil com o número de integrantes", !eAssign && sumMem?.length === 1 && sumMem[0].member_count === 2 && sumMem[0].name === "Família Teste", JSON.stringify(sumMem));
+  check("Membros veem o perfil com o número de integrantes", sumMem?.length === 1 && sumMem[0].member_count === 2 && sumMem[0].name === "Família Teste", JSON.stringify(sumMem));
   const { data: integ } = await cl.memA1.from("group_members").select("full_name").eq("collective_profile_id", profId as string);
   check("Membros veem quem compõe o perfil", integ?.length === 2);
   const { data: sumB } = await dirB.rpc("group_collective_profiles", { _group_id: gA as string });
   const { data: profB } = await dirB.from("collective_profiles").select("id").eq("group_id", gA as string);
-  check("Outro grupo não vê perfis coletivos", (sumB?.length ?? 0) === 0 && (profB?.length ?? 0) === 0);
-  const { data: profBId } = await dirB.rpc("create_collective_profile", { _group_id: gB, _name: "Colegas B", _relation_type: "colegas" });
-  const { error: eCrossProf } = await cl.secA.rpc("set_member_collective_profile", { _member_id: memA1Id, _profile_id: profBId as string });
-  const { error: eCrossProf2 } = await dirB.rpc("set_member_collective_profile", { _member_id: memA1Id, _profile_id: profBId as string });
+  const { data: collectiveReqB } = await dirB.from("collective_profile_requests").select("id").eq("group_id", gA as string);
+  check("Outro grupo não vê perfis nem propostas coletivas", (sumB?.length ?? 0) === 0 && (profB?.length ?? 0) === 0 && (collectiveReqB?.length ?? 0) === 0);
+  const { error: eCrossProf } = await dirB.rpc("propose_collective_profile", { _group_id: gB, _name: "Colegas B", _relation_type: "colegas", _member_ids: [memA1Id, memA2r!.id] });
+  const { error: eCrossProf2 } = await dirB.rpc("set_member_collective_profile", { _member_id: memA1Id, _profile_id: profId as string });
   check("Não se mistura membros e perfis de grupos diferentes", !!eCrossProf && !!eCrossProf2);
 
   // Pedidos de estado com aprovação da direção (3 administradores: Diretor, Tesoureiro, Secretário)
@@ -295,7 +345,7 @@ try {
 } catch (e) { check("Execução sem erros", false, String((e as Error).message ?? e)); }
 finally {
   if (groupIds.length) {
-    for (const t of ["audit_log", "admin_role_history", "group_events", "member_beneficiary_history", "member_beneficiaries", "member_status_request_votes", "member_status_requests", "group_member_roles", "member_private_data", "group_members", "collective_profiles"]) await admin.from(t).delete().in("group_id", groupIds);
+    for (const t of ["audit_log", "admin_role_history", "group_events", "collective_profile_request_votes", "collective_profile_request_members", "collective_profile_requests", "group_terms_responses", "member_onboarding", "member_cycle_votes", "group_term_suggestions", "group_terms_versions", "member_beneficiary_history", "member_beneficiaries", "member_status_request_votes", "member_status_requests", "group_member_roles", "member_private_data", "group_members", "collective_profiles"]) await admin.from(t).delete().in("group_id", groupIds);
     await admin.from("groups").delete().in("id", groupIds);
   }
   for (const id of Object.values(users)) await admin.auth.admin.deleteUser(id);

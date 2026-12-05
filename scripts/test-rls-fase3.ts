@@ -54,6 +54,14 @@ try {
     if (error) throw error;
   }
   for (const n of ["tesA", "secA", "memA1", "memA2"]) await accept(n);
+  // Preparação fictícia apenas para os testes financeiros; o primeiro acesso é testado na Fase 1.
+  await admin.from("member_onboarding").delete().eq("group_id", gA);
+  await admin.from("member_status_requests").update({ status: "aprovado" }).eq("group_id", gA).eq("kind", "admissao");
+  await admin.from("group_members").update({ status: "ativo" }).eq("group_id", gA).neq("status", "excluido");
+  for (const [n, roles] of [["tesA", ["tesoureiro", "membro"]], ["secA", ["secretario"]], ["memA1", ["membro"]], ["memA2", ["membro"]]] as const) {
+    const { data: fixtureMember } = await admin.from("group_members").select("id").eq("group_id", gA).eq("user_id", users[n]).single();
+    for (const role of roles) await admin.from("group_member_roles").insert({ group_id: gA, member_id: fixtureMember!.id, role } as any);
+  }
   const { data: boardA } = await cl.memA1.rpc("group_board", { _group_id: gA });
   if ((boardA?.length ?? 0) !== 3) throw new Error("Direção de teste incompleta: " + JSON.stringify(boardA));
 
@@ -273,8 +281,9 @@ try {
 
   // ---------- Depósito registado pelo Tesoureiro para quem não tem Android ----------
   const { data: targetMember } = await cl.dirA.from("group_members").select("id").eq("user_id", users.memA1).single();
-  const { data: collectiveId, error: eCollective } = await cl.dirA.rpc("create_collective_profile", { _group_id: gA, _name: "Família Teste", _relation_type: "familia" });
-  check("Direção cria perfil coletivo para depósito assistido", !eCollective && !!collectiveId, eCollective?.message);
+  const { data: collectiveFixture, error: eCollective } = await admin.from("collective_profiles").insert({ group_id: gA, name: "Família Teste", relation_type: "familia", created_by: users.dirA }).select("id").single();
+  const collectiveId = collectiveFixture?.id;
+  check("Preparação fictícia cria perfil coletivo para depósito assistido", !eCollective && !!collectiveId, eCollective?.message);
   const assisted = (n: string, over: Record<string, unknown>) => cl[n].rpc("submit_member_deposit", {
     _group_id: gA, _member_id: targetMember!.id, _collective_profile_id: null, _amount: 750,
     _deposit_date: "2026-12-01", _channel: "mpesa", _payment_account_id: null,
@@ -311,7 +320,7 @@ finally {
   if (uploaded.length) await admin.storage.from("comprovativos").remove(uploaded);
   for (const g of groupIds) await admin.rpc("purge_test_group_finance", { _group_id: g });
   if (groupIds.length) {
-    for (const t of ["group_loan_settings", "audit_log", "admin_role_history", "group_events", "member_beneficiary_history", "member_beneficiaries", "member_status_request_votes", "member_status_requests", "group_member_roles", "member_private_data", "group_members", "collective_profiles"]) await admin.from(t).delete().in("group_id", groupIds);
+    for (const t of ["group_loan_settings", "audit_log", "admin_role_history", "group_events", "collective_profile_request_votes", "collective_profile_request_members", "collective_profile_requests", "group_terms_responses", "member_onboarding", "member_cycle_votes", "group_term_suggestions", "group_terms_versions", "member_beneficiary_history", "member_beneficiaries", "member_status_request_votes", "member_status_requests", "group_member_roles", "member_private_data", "group_members", "collective_profiles"]) await admin.from(t).delete().in("group_id", groupIds);
     await admin.from("groups").delete().in("id", groupIds);
   }
   for (const id of Object.values(users)) await admin.auth.admin.deleteUser(id);

@@ -109,7 +109,10 @@ function Painel() {
       {waiting.length > 0 ? (
         <section className="mb-8 space-y-3">
           {waiting.map((m) => (
-            <WaitingApproval key={m.id} groupName={m.group?.name ?? ""} />
+            <div key={m.id}>
+              <WaitingApproval groupName={m.group?.name ?? ""} />
+              <Button asChild variant="outline" className="mx-auto mt-3 flex w-fit"><Link to="/grupo/$groupId" params={{ groupId: m.group_id }}>Abrir primeiro acesso ou estado</Link></Button>
+            </div>
           ))}
         </section>
       ) : null}

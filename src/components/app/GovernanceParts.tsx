@@ -11,7 +11,6 @@ import {
   collectiveProfilesQuery,
   groupEventsQuery,
   type CollectiveProfile,
-  type MemberRow,
 } from "@/lib/queries";
 import {
   BENEFICIARY_DOCUMENTS,
@@ -19,6 +18,8 @@ import {
   type BeneficiaryDocument,
   type RelationType,
 } from "@/lib/roles";
+import { collectiveEligibleMembersQuery, collectiveRequestsQuery, invalidateGovernance, type CollectiveRequest } from "@/lib/governance-queries";
+import { collectiveVoteStage, COLLECTIVE_STATUS_LABEL } from "@/lib/governance";
 import { errorMessage, formatDate, formatDateTime } from "@/lib/format";
 import { useInvalidateMembers } from "@/components/app/MemberDialogs";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 
 const docLabel = (t: string) => BENEFICIARY_DOCUMENTS[t as BeneficiaryDocument] ?? t;
 const relLabel = (t: string) => RELATION_TYPES[t as RelationType] ?? t;
@@ -68,7 +71,7 @@ export function GroupEventsCard({ groupId }: { groupId: string }) {
         {data.map((e) => (
           <li key={e.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              <strong className="font-semibold text-foreground">{e.member_name}</strong> foi admitido(a) no grupo.
+              {e.kind === "membro_admitido" ? <><strong className="font-semibold text-foreground">{e.member_name}</strong> foi admitido(a) no grupo.</> : e.member_name}
             </span>
             <span className="text-xs text-muted-foreground">{formatDateTime(e.created_at)}</span>
           </li>
@@ -241,12 +244,13 @@ export function BeneficiaryAdminView({ memberId }: { memberId: string }) {
 
 /* ===================== Perfis coletivos ===================== */
 
-export function CollectiveProfilesSection({ groupId, manage }: { groupId: string; manage: boolean }) {
+export function CollectiveProfilesSection({ groupId, manage, admin, memberId }: { groupId: string; manage: boolean; admin: boolean; memberId: string }) {
   const { data, isLoading } = useQuery(collectiveProfilesQuery(groupId));
+  const requests = useQuery(collectiveRequestsQuery(groupId));
   const [viewing, setViewing] = useState<CollectiveProfile | null>(null);
   const [editing, setEditing] = useState<CollectiveProfile | "new" | null>(null);
-  if (isLoading) return <Skeleton className="mb-6 h-20 rounded-xl" />;
-  if (!data?.length && !manage) return null;
+  if (isLoading || requests.isLoading) return <Skeleton className="mb-6 h-20 rounded-xl" />;
+  if (!data?.length && !manage && !requests.data?.length) return null;
   return (
     <section className="mb-6">
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -255,11 +259,11 @@ export function CollectiveProfilesSection({ groupId, manage }: { groupId: string
           <Button size="sm" variant="outline" onClick={() => setEditing("new")}><Plus /> Novo perfil</Button>
         ) : null}
       </div>
-      {!data?.length ? (
+      {!data?.length && manage ? (
         <Card className="p-4 text-sm text-muted-foreground">
           Ainda não há perfis coletivos. Um perfil (ex.: família, amigos) conta como uma única cota no grupo.
         </Card>
-      ) : (
+      ) : !data?.length ? null : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((p) => (
             <Card key={p.id} className="flex flex-col gap-3 p-4">
@@ -280,8 +284,10 @@ export function CollectiveProfilesSection({ groupId, manage }: { groupId: string
           ))}
         </div>
       )}
+      <CollectiveRequestsSection groupId={groupId} requests={requests.data ?? []} admin={admin} memberId={memberId} />
       <CollectiveMembersDialog groupId={groupId} profile={viewing} onClose={() => setViewing(null)} />
-      {manage ? <ProfileFormDialog groupId={groupId} profile={editing} onClose={() => setEditing(null)} /> : null}
+      {manage && editing === "new" ? <ProposeCollectiveDialog groupId={groupId} open onClose={() => setEditing(null)} /> : null}
+      {manage && editing !== "new" ? <ProfileFormDialog groupId={groupId} profile={editing} onClose={() => setEditing(null)} /> : null}
     </section>
   );
 }
@@ -316,22 +322,15 @@ function CollectiveMembersDialog({ groupId, profile, onClose }: { groupId: strin
   );
 }
 
-function ProfileFormDialog({ groupId, profile, onClose }: { groupId: string; profile: CollectiveProfile | "new" | null; onClose: () => void }) {
+function ProfileFormDialog({ groupId, profile, onClose }: { groupId: string; profile: CollectiveProfile | null; onClose: () => void }) {
   const invalidate = useInvalidateMembers(groupId);
-  const existing = profile && profile !== "new" ? profile : null;
   const [relation, setRelation] = useState<string>("");
   const save = useMutation({
     mutationFn: async (v: { name: string; relation: string }) => {
-      const { error } = existing
-        ? await supabase.rpc("update_collective_profile", { _profile_id: existing.id, _name: v.name, _relation_type: v.relation })
-        : await supabase.rpc("create_collective_profile", { _group_id: groupId, _name: v.name, _relation_type: v.relation });
+      const { error } = await supabase.rpc("update_collective_profile", { _profile_id: profile!.id, _name: v.name, _relation_type: v.relation });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success(existing ? "Perfil atualizado." : "Perfil coletivo criado. Associe os integrantes na lista de membros.");
-      invalidate();
-      onClose();
-    },
+    onSuccess: () => { toast.success("Perfil atualizado."); invalidate(); onClose(); },
     onError: (e) => toast.error(errorMessage(e)),
   });
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -342,80 +341,102 @@ function ProfileFormDialog({ groupId, profile, onClose }: { groupId: string; pro
     save.mutate({ name, relation });
   }
   return (
-    <Dialog open={!!profile} onOpenChange={(o) => { if (!o) onClose(); else setRelation(existing?.relation_type ?? ""); }}>
-      <DialogContent className="sm:max-w-md" onOpenAutoFocus={() => setRelation(existing?.relation_type ?? "")}>
-        <DialogHeader>
-          <DialogTitle>{existing ? "Editar perfil coletivo" : "Novo perfil coletivo"}</DialogTitle>
-          <DialogDescription>Cada integrante mantém a sua conta; perante o grupo, o perfil conta como uma única cota.</DialogDescription>
-        </DialogHeader>
-        <form key={existing?.id ?? "new"} onSubmit={onSubmit} className="space-y-3" noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="cp-name">Nome do perfil *</Label>
-            <Input id="cp-name" name="name" maxLength={120} placeholder="Ex.: Família Silva" defaultValue={existing?.name ?? ""} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Tipo de relação *</Label>
-            <Select value={relation} onValueChange={setRelation}>
-              <SelectTrigger aria-label="Tipo de relação"><SelectValue placeholder="Escolher" /></SelectTrigger>
-              <SelectContent>
-                {Object.entries(RELATION_TYPES).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" disabled={save.isPending}>{save.isPending ? "A guardar…" : "Guardar"}</Button>
-          </DialogFooter>
+    <Dialog open={!!profile} onOpenChange={(o) => { if (!o) onClose(); else setRelation(profile?.relation_type ?? ""); }}>
+      <DialogContent className="sm:max-w-md" onOpenAutoFocus={() => setRelation(profile?.relation_type ?? "")}>
+        <DialogHeader><DialogTitle>Editar perfil coletivo</DialogTitle><DialogDescription>A composição já aprovada não muda nesta janela.</DialogDescription></DialogHeader>
+        <form key={profile?.id} onSubmit={onSubmit} className="space-y-3" noValidate>
+          <div className="space-y-1.5"><Label htmlFor="cp-name">Nome do perfil *</Label><Input id="cp-name" name="name" maxLength={120} defaultValue={profile?.name ?? ""} /></div>
+          <div className="space-y-1.5"><Label>Tipo de relação *</Label><Select value={relation} onValueChange={setRelation}><SelectTrigger aria-label="Tipo de relação"><SelectValue placeholder="Escolher" /></SelectTrigger><SelectContent>{Object.entries(RELATION_TYPES).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
+          <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={save.isPending}>Guardar</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
 }
 
-const NONE = "__nenhum";
-
-/** Associar um membro a um perfil coletivo (Diretor, Secretário). */
-export function AssignCollectiveDialog({ groupId, member, onClose }: { groupId: string; member: MemberRow | null; onClose: () => void }) {
-  const invalidate = useInvalidateMembers(groupId);
-  const { data: profiles } = useQuery({ ...collectiveProfilesQuery(groupId), enabled: !!member });
-  const [value, setValue] = useState<string>(NONE);
+function ProposeCollectiveDialog({ groupId, open, onClose }: { groupId: string; open: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
+  const eligible = useQuery(collectiveEligibleMembersQuery(groupId));
+  const [relation, setRelation] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   const save = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase.rpc("set_member_collective_profile", {
-        _member_id: member!.id,
-        _profile_id: (value === NONE ? null : value) as string,
-      });
+    mutationFn: async (name: string) => {
+      const { error } = await supabase.rpc("propose_collective_profile", { _group_id: groupId, _name: name, _relation_type: relation, _member_ids: selected });
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Perfil coletivo atualizado.");
-      invalidate();
-      onClose();
+    onSuccess: () => { toast.success("Proposta enviada. Todos os integrantes devem aprovar antes da direção."); invalidateGovernance(qc, groupId); onClose(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
+    if (name.length < 2 || !relation) { toast.error("Indique o nome e o tipo de relação."); return; }
+    if (selected.length < 2) { toast.error("Escolha pelo menos dois integrantes."); return; }
+    save.mutate(name);
+  }
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[92vh] flex-col sm:max-w-lg">
+        <DialogHeader><DialogTitle>Propor perfil coletivo</DialogTitle><DialogDescription>O perfil só será criado depois de todos os integrantes aprovarem e a direção decidir pela regra normal.</DialogDescription></DialogHeader>
+        <form onSubmit={submit} className="min-h-0 space-y-4 overflow-y-auto" noValidate>
+          <div className="space-y-1.5"><Label htmlFor="cp-new-name">Nome do perfil *</Label><Input id="cp-new-name" name="name" maxLength={120} placeholder="Ex.: Família Silva" /></div>
+          <div className="space-y-1.5"><Label>Tipo de relação *</Label><Select value={relation} onValueChange={setRelation}><SelectTrigger aria-label="Tipo de relação"><SelectValue placeholder="Escolher" /></SelectTrigger><SelectContent>{Object.entries(RELATION_TYPES).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select></div>
+          <fieldset className="space-y-2"><legend className="text-sm font-medium">Integrantes propostos *</legend>{eligible.isLoading ? <Skeleton className="h-24" /> : !eligible.data?.length ? <p className="text-sm text-muted-foreground">Não há membros ativos disponíveis sem perfil coletivo.</p> : <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border p-2">{eligible.data.map((m) => <label key={m.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted/60"><Checkbox checked={selected.includes(m.id)} onCheckedChange={(c) => setSelected((old) => c ? [...old, m.id] : old.filter((id) => id !== m.id))} />{m.full_name}</label>)}</div>}</fieldset>
+          <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={save.isPending}>{save.isPending ? "A enviar…" : "Enviar para aprovação"}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CollectiveRequestsSection({ groupId, requests, admin, memberId }: { groupId: string; requests: CollectiveRequest[]; admin: boolean; memberId: string }) {
+  const [voting, setVoting] = useState<CollectiveRequest | null>(null);
+  if (!requests.length) return null;
+  return (
+    <div className="mt-4 space-y-3">
+      <h3 className="text-sm font-semibold">Propostas de perfis coletivos</h3>
+      {requests.map((r) => {
+        const stage = collectiveVoteStage(r.status);
+        const eligible = stage === "integrantes" ? r.members.some((m) => m.member_id === memberId) : stage === "direcao" && admin;
+        const voted = !!stage && r.votes.some((v) => v.stage === stage && v.voter_member_id === memberId);
+        return (
+          <Card key={r.id} className="p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div><p className="font-semibold">{r.name}</p><p className="text-xs text-muted-foreground">{relLabel(r.relation_type)} · {r.members.length} integrantes</p></div>
+              <Badge variant={r.status === "aprovado" ? "secondary" : r.status === "rejeitado" ? "destructive" : "gold"}>{COLLECTIVE_STATUS_LABEL[r.status]}</Badge>
+            </div>
+            <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">{r.members.map((m) => { const vote = r.votes.find((v) => v.stage === "integrantes" && v.voter_member_id === m.member_id); return <li key={m.member_id}>{m.full_name} <span className="text-xs text-muted-foreground">— {vote?.vote === "aprovado" ? "aprovou" : vote?.vote === "rejeitado" ? "rejeitou" : "por votar"}</span></li>; })}</ul>
+            {r.rejection_reason ? <p className="mt-3 rounded-md bg-muted/50 p-2 text-sm">Motivo da rejeição: {r.rejection_reason}</p> : null}
+            {eligible && !voted ? <Button className="mt-3" size="sm" onClick={() => setVoting(r)}>Votar nesta proposta</Button> : voted && stage ? <p className="mt-3 text-xs text-muted-foreground">O seu voto nesta etapa já foi registado.</p> : null}
+          </Card>
+        );
+      })}
+      <CollectiveVoteDialog groupId={groupId} request={voting} onClose={() => setVoting(null)} />
+    </div>
+  );
+}
+
+function CollectiveVoteDialog({ groupId, request, onClose }: { groupId: string; request: CollectiveRequest | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [reason, setReason] = useState("");
+  const vote = useMutation({
+    mutationFn: async (approve: boolean) => {
+      const { data, error } = await supabase.rpc("vote_collective_profile_request", { _request_id: request!.id, _approve: approve, _reason: reason });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (state) => {
+      toast.success(state === "aprovado" ? "Perfil coletivo criado com uma cota única." : state === "rejeitado" ? "Proposta rejeitada." : state === "pendente_direcao" ? "Todos os integrantes aprovaram. Segue para a direção." : "Voto registado.");
+      invalidateGovernance(qc, groupId); setReason(""); onClose();
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
-    <Dialog open={!!member} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md" onOpenAutoFocus={() => setValue(member?.collective_profile_id ?? NONE)}>
-        <DialogHeader>
-          <DialogTitle>Perfil coletivo</DialogTitle>
-          <DialogDescription>{member?.full_name} mantém a sua conta própria; o perfil conta como uma cota no grupo.</DialogDescription>
-        </DialogHeader>
-        {!profiles?.length ? (
-          <p className="text-sm text-muted-foreground">Crie primeiro um perfil coletivo em “Novo perfil”.</p>
-        ) : (
-          <Select value={value} onValueChange={setValue}>
-            <SelectTrigger aria-label="Perfil coletivo"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>Sem perfil (cota individual)</SelectItem>
-              {profiles.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button disabled={save.isPending || !profiles?.length} onClick={() => save.mutate()}>Guardar</Button>
-        </DialogFooter>
+    <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Votar em {request?.name}</DialogTitle><DialogDescription>{request?.status === "pendente_integrantes" ? "A sua aprovação é necessária como integrante. Uma rejeição encerra a proposta." : "A direção decide pela regra normal: um, dois ou três cargos principais."}</DialogDescription></DialogHeader>
+        <div className="space-y-1.5"><Label htmlFor="collective-reason">Motivo (obrigatório para rejeitar)</Label><Textarea id="collective-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} /></div>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancelar</Button><Button variant="destructive" disabled={vote.isPending} onClick={() => reason.trim().length >= 3 ? vote.mutate(false) : toast.error("Indique o motivo da rejeição.")}>Rejeitar</Button><Button disabled={vote.isPending} onClick={() => vote.mutate(true)}>Aprovar</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
