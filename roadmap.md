@@ -53,6 +53,13 @@
 - [ ] Multas, juros de mora e pagamento registado pelo Tesoureiro por membro sem Android: a pedido da AGROEI
 - [ ] Empréstimos a não membros: aguarda validação jurídica da AGROEI
 
+## Pendentes da Fase 1 (05/12)
+- [ ] Perfil coletivo: aprovação de todos os integrantes antes da aprovação final da direção; perfil só é criado depois das duas etapas
+- [ ] Primeiro acesso: preferência de notificações, dois votos anuais (empréstimo acima da poupança e empréstimos a não membros) e aceitação obrigatória dos termos antes de entrar/contar como membro
+- [ ] Aba "Termos do grupo": leitura por todos; revisões pela direção; concordância/discordância fundamentada dos membros, feedback só para administradores e sugestões de regras
+- [ ] Testes de segurança e interface dos três fluxos
+- [ ] Não fazer agora: SMTP, URL /convite, desativar cadastro público, texto-base dos termos/resumo das regras e avisos antigos de segurança
+
 ## Próximas fases (não iniciar sem pedido)
 - Fase 4 — Administração · Fase 5 — SaaS AGROEI · Fase 6 — Exportação e PWA (ícones da app instalada já preparados)
 
