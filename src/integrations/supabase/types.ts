@@ -494,6 +494,161 @@ export type Database = {
           },
         ]
       }
+      group_term_suggestions: {
+        Row: {
+          created_at: string
+          group_id: string
+          id: string
+          member_id: string
+          suggestion: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          id?: string
+          member_id: string
+          suggestion: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          id?: string
+          member_id?: string
+          suggestion?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_term_suggestions_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_term_suggestions_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_terms_responses: {
+        Row: {
+          created_at: string
+          decision: string
+          group_id: string
+          id: string
+          member_id: string
+          reason: string | null
+          terms_version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decision: string
+          group_id: string
+          id?: string
+          member_id: string
+          reason?: string | null
+          terms_version_id: string
+        }
+        Update: {
+          created_at?: string
+          decision?: string
+          group_id?: string
+          id?: string
+          member_id?: string
+          reason?: string | null
+          terms_version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_terms_responses_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_terms_responses_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_terms_responses_terms_version_id_fkey"
+            columns: ["terms_version_id"]
+            isOneToOne: false
+            referencedRelation: "group_terms_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_terms_versions: {
+        Row: {
+          content: string
+          created_at: string
+          created_by: string | null
+          group_id: string
+          id: string
+          previous_version_id: string | null
+          review_state: string
+          status: string
+          updated_at: string
+          version_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          created_by?: string | null
+          group_id: string
+          id?: string
+          previous_version_id?: string | null
+          review_state?: string
+          status?: string
+          updated_at?: string
+          version_number: number
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          group_id?: string
+          id?: string
+          previous_version_id?: string | null
+          review_state?: string
+          status?: string
+          updated_at?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_terms_versions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_terms_versions_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_terms_versions_previous_version_id_fkey"
+            columns: ["previous_version_id"]
+            isOneToOne: false
+            referencedRelation: "group_terms_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       groups: {
         Row: {
           created_at: string
@@ -504,6 +659,7 @@ export type Database = {
           name: string
           official_email: string | null
           official_phone: string | null
+          savings_cycle_end_date: string
           status: Database["public"]["Enums"]["group_status"]
           updated_at: string
         }
@@ -517,6 +673,7 @@ export type Database = {
           name: string
           official_email?: string | null
           official_phone?: string | null
+          savings_cycle_end_date?: string
           status?: Database["public"]["Enums"]["group_status"]
           updated_at?: string
         }
@@ -529,6 +686,7 @@ export type Database = {
           name?: string
           official_email?: string | null
           official_phone?: string | null
+          savings_cycle_end_date?: string
           status?: Database["public"]["Enums"]["group_status"]
           updated_at?: string
         }
@@ -1002,6 +1160,114 @@ export type Database = {
           },
         ]
       }
+      member_cycle_votes: {
+        Row: {
+          allow_above_savings: boolean
+          allow_non_members: boolean
+          created_at: string
+          cycle_ends_at: string
+          cycle_started_at: string
+          group_id: string
+          id: string
+          member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_above_savings: boolean
+          allow_non_members: boolean
+          created_at?: string
+          cycle_ends_at: string
+          cycle_started_at: string
+          group_id: string
+          id?: string
+          member_id: string
+        }
+        Update: {
+          allow_above_savings?: boolean
+          allow_non_members?: boolean
+          created_at?: string
+          cycle_ends_at?: string
+          cycle_started_at?: string
+          group_id?: string
+          id?: string
+          member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_cycle_votes_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_cycle_votes_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      member_onboarding: {
+        Row: {
+          accepted_terms_version_id: string | null
+          completed_at: string | null
+          created_at: string
+          group_id: string
+          member_id: string
+          notification_choice: string | null
+          notifications_answered_at: string | null
+          terms_accepted_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_terms_version_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          group_id: string
+          member_id: string
+          notification_choice?: string | null
+          notifications_answered_at?: string | null
+          terms_accepted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          accepted_terms_version_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          group_id?: string
+          member_id?: string
+          notification_choice?: string | null
+          notifications_answered_at?: string | null
+          terms_accepted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_onboarding_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_onboarding_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: true
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_onboarding_terms_version_fk"
+            columns: ["accepted_terms_version_id"]
+            isOneToOne: false
+            referencedRelation: "group_terms_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_private_data: {
         Row: {
           address: string | null
@@ -1458,6 +1724,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      accept_initial_terms: {
+        Args: { _group_id: string; _version_id: string }
+        Returns: undefined
+      }
       accept_invitation: { Args: { _member_id: string }; Returns: undefined }
       add_group_member: {
         Args: {
@@ -1539,6 +1809,14 @@ export type Database = {
         }[]
       }
       group_directory_visible: { Args: { _group: string }; Returns: boolean }
+      group_member_stats: {
+        Args: { _group_id: string }
+        Returns: {
+          ativo: number
+          convidado: number
+          suspenso: number
+        }[]
+      }
       group_savings: {
         Args: { _group_id: string }
         Returns: {
@@ -1587,6 +1865,26 @@ export type Database = {
           renewals: number
         }[]
       }
+      my_onboarding: {
+        Args: { _group_id: string }
+        Returns: {
+          admission_approved: boolean
+          allow_above_savings: boolean
+          allow_non_members: boolean
+          completed_at: string
+          group_id: string
+          group_name: string
+          member_id: string
+          member_status: Database["public"]["Enums"]["member_status"]
+          notification_choice: string
+          notifications_answered_at: string
+          terms_accepted_at: string
+          terms_content: string
+          terms_version: number
+          terms_version_id: string
+          vote_cycle_ends_at: string
+        }[]
+      }
       my_savings: {
         Args: { _group_id: string }
         Returns: {
@@ -1596,6 +1894,10 @@ export type Database = {
           scope: string
           target_id: string
         }[]
+      }
+      publish_group_terms: {
+        Args: { _content: string; _group_id: string }
+        Returns: string
       }
       purge_test_group_finance: {
         Args: { _group_id: string }
@@ -1617,6 +1919,10 @@ export type Database = {
         }
         Returns: Database["public"]["Enums"]["request_status"]
       }
+      respond_group_terms: {
+        Args: { _agree: boolean; _reason?: string; _version_id: string }
+        Returns: undefined
+      }
       reverse_deposit: {
         Args: { _deposit_id: string; _reason: string }
         Returns: string
@@ -1624,6 +1930,10 @@ export type Database = {
       review_deposit: {
         Args: { _approve: boolean; _deposit_id: string; _reason?: string }
         Returns: Database["public"]["Enums"]["deposit_status"]
+      }
+      review_group_terms: {
+        Args: { _decision: string; _version_id: string }
+        Returns: undefined
       }
       review_loan_payment: {
         Args: { _approve: boolean; _payment_id: string; _reason?: string }
@@ -1639,6 +1949,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_group_savings_cycle_end: {
+        Args: { _end_date: string; _group_id: string }
+        Returns: undefined
+      }
       set_member_collective_profile: {
         Args: { _member_id: string; _profile_id: string }
         Returns: undefined
@@ -1652,6 +1966,10 @@ export type Database = {
           _phone: string
           _relationship: string
         }
+        Returns: undefined
+      }
+      set_my_notification_preference: {
+        Args: { _choice: string; _group_id: string }
         Returns: undefined
       }
       set_payment_account_active: {
@@ -1710,6 +2028,18 @@ export type Database = {
           _receipt_path: string
           _transaction_ref: string
         }
+        Returns: string
+      }
+      submit_my_cycle_votes: {
+        Args: {
+          _above_savings: boolean
+          _group_id: string
+          _non_members: boolean
+        }
+        Returns: string
+      }
+      suggest_group_terms: {
+        Args: { _group_id: string; _suggestion: string }
         Returns: string
       }
       update_collective_profile: {
