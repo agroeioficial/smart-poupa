@@ -108,6 +108,171 @@ export type Database = {
           },
         ]
       }
+      collective_profile_request_members: {
+        Row: {
+          created_at: string
+          group_id: string
+          id: string
+          member_id: string
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          id?: string
+          member_id: string
+          request_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          id?: string
+          member_id?: string
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collective_profile_request_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collective_profile_request_members_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collective_profile_request_members_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "collective_profile_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collective_profile_request_votes: {
+        Row: {
+          created_at: string
+          group_id: string
+          id: string
+          reason: string | null
+          request_id: string
+          stage: string
+          vote: string
+          voter_member_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          id?: string
+          reason?: string | null
+          request_id: string
+          stage: string
+          vote: string
+          voter_member_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          id?: string
+          reason?: string | null
+          request_id?: string
+          stage?: string
+          vote?: string
+          voter_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collective_profile_request_votes_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collective_profile_request_votes_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "collective_profile_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collective_profile_request_votes_voter_member_id_fkey"
+            columns: ["voter_member_id"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collective_profile_requests: {
+        Row: {
+          created_at: string
+          group_id: string
+          id: string
+          name: string
+          profile_id: string | null
+          proposed_by: string
+          rejection_reason: string | null
+          relation_type: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          id?: string
+          name: string
+          profile_id?: string | null
+          proposed_by: string
+          rejection_reason?: string | null
+          relation_type: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          id?: string
+          name?: string
+          profile_id?: string | null
+          proposed_by?: string
+          rejection_reason?: string | null
+          relation_type?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collective_profile_requests_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collective_profile_requests_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "collective_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collective_profile_requests_proposed_by_fkey"
+            columns: ["proposed_by"]
+            isOneToOne: false
+            referencedRelation: "group_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       collective_profiles: {
         Row: {
           created_at: string
@@ -1607,6 +1772,10 @@ export type Database = {
         Args: { _group: string; _uid: string }
         Returns: string
       }
+      _apply_collective_direction: {
+        Args: { _request_id: string }
+        Returns: string
+      }
       _apply_status_request: {
         Args: { _request_id: string }
         Returns: undefined
@@ -1632,6 +1801,10 @@ export type Database = {
           _uid: string
         }
         Returns: undefined
+      }
+      _collective_request_participant: {
+        Args: { _request_id: string; _uid: string }
+        Returns: boolean
       }
       _confirmed_user_id: { Args: { _email: string }; Returns: string }
       _in_collective: {
@@ -1895,6 +2068,15 @@ export type Database = {
           target_id: string
         }[]
       }
+      propose_collective_profile: {
+        Args: {
+          _group_id: string
+          _member_ids: string[]
+          _name: string
+          _relation_type: string
+        }
+        Returns: string
+      }
       publish_group_terms: {
         Args: { _content: string; _group_id: string }
         Returns: string
@@ -2069,6 +2251,10 @@ export type Database = {
           _official_phone: string
         }
         Returns: undefined
+      }
+      vote_collective_profile_request: {
+        Args: { _approve: boolean; _reason?: string; _request_id: string }
+        Returns: string
       }
       vote_loan: {
         Args: { _approve: boolean; _loan_id: string; _reason?: string }
